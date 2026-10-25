@@ -62,7 +62,12 @@ final class SSHSession: @unchecked Sendable {
                 settings.connectTimeout = .seconds(10)
 
                 let client = try await SSHClient.connect(to: settings)
-                try Task.checkCancellation()
+                do {
+                    try Task.checkCancellation()
+                } catch {
+                    Task { try? await client.close() }
+                    throw error
+                }
                 self.client = client
 
                 let pty = SSHChannelRequestEvent.PseudoTerminalRequest(

@@ -1,0 +1,66 @@
+import SwiftUI
+
+struct HostListView: View {
+    @StateObject private var store = HostStore()
+    @State private var showingAdd = false
+    @State private var editingHost: Host?
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if store.hosts.isEmpty {
+                    ContentUnavailableView(
+                        "ホストがありません",
+                        systemImage: "server.rack",
+                        description: Text("右上の + から接続先を追加してください")
+                    )
+                } else {
+                    List {
+                        ForEach(store.hosts) { host in
+                            NavigationLink(destination: TerminalSessionView(host: host)) {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(host.name)
+                                    Text("\(host.username)@\(host.hostname):\(host.port)")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
+                            .swipeActions {
+                                Button(role: .destructive) {
+                                    delete(host)
+                                } label: {
+                                    Label("削除", systemImage: "trash")
+                                }
+                                Button {
+                                    editingHost = host
+                                } label: {
+                                    Label("編集", systemImage: "pencil")
+                                }
+                                .tint(.orange)
+                            }
+                        }
+                    }
+                }
+            }
+            .navigationTitle("ホスト")
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    Button { showingAdd = true } label: {
+                        Image(systemName: "plus")
+                    }
+                }
+            }
+            .sheet(isPresented: $showingAdd) {
+                NavigationStack { HostEditView(store: store, existing: nil) }
+            }
+            .sheet(item: $editingHost) { host in
+                NavigationStack { HostEditView(store: store, existing: host) }
+            }
+        }
+    }
+
+    private func delete(_ host: Host) {
+        store.delete(id: host.id)
+        try? KeychainStore.delete(account: host.id.uuidString)
+    }
+}

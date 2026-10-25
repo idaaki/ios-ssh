@@ -4,7 +4,7 @@ import SwiftUI
 struct SSHTerminalApp: App {
     var body: some Scene {
         WindowGroup {
-            PlaceholderView()
+            HostListView()
         }
     }
 }

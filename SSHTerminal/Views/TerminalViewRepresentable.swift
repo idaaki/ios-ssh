@@ -5,18 +5,33 @@ struct TerminalViewRepresentable: UIViewRepresentable {
     let onReady: (TerminalView) -> Void
     let onInput: ([UInt8]) -> Void
     let onResize: (_ cols: Int, _ rows: Int) -> Void
+    let fontSize: Double
+    let backgroundHex: String
+    let foregroundHex: String
 
     func makeUIView(context: Context) -> TerminalView {
         let view = TerminalView(frame: .zero)
-        view.font = UIFont.monospacedSystemFont(ofSize: 13, weight: .regular)
         view.terminalDelegate = context.coordinator
         view.inputAccessoryView = SpecialKeysInputAccessory(terminalView: view)
+        applyAppearance(to: view)
         context.coordinator.terminalView = view
         DispatchQueue.main.async { onReady(view) }
         return view
     }
 
-    func updateUIView(_ uiView: TerminalView, context: Context) {}
+    func updateUIView(_ uiView: TerminalView, context: Context) {
+        applyAppearance(to: uiView)
+    }
+
+    private func applyAppearance(to view: TerminalView) {
+        view.font = UIFont.monospacedSystemFont(ofSize: fontSize, weight: .regular)
+        if let background = UIColor(hex: backgroundHex) {
+            view.nativeBackgroundColor = background
+        }
+        if let foreground = UIColor(hex: foregroundHex) {
+            view.nativeForegroundColor = foreground
+        }
+    }
 
     func makeCoordinator() -> Coordinator {
         Coordinator(onInput: onInput, onResize: onResize)

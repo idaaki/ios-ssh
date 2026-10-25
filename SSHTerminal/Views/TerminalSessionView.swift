@@ -91,6 +91,9 @@ struct TerminalSessionView: View {
     let host: Host
     @StateObject private var controller: TerminalSessionController
     @Environment(\.dismiss) private var dismiss
+    @AppStorage("terminalFontSize") private var fontSize = 13.0
+    @AppStorage("terminalBackgroundColor") private var backgroundHex = "#000000"
+    @AppStorage("terminalForegroundColor") private var foregroundHex = "#FFFFFF"
 
     init(host: Host) {
         self.host = host
@@ -101,9 +104,11 @@ struct TerminalSessionView: View {
         TerminalViewRepresentable(
             onReady: { controller.attach(view: $0) },
             onInput: { controller.handleInput($0) },
-            onResize: { controller.handleSize(cols: $0, rows: $1) }
+            onResize: { controller.handleSize(cols: $0, rows: $1) },
+            fontSize: fontSize,
+            backgroundHex: backgroundHex,
+            foregroundHex: foregroundHex
         )
-        .background(Color.black)
         .navigationTitle(host.name)
         .navigationBarTitleDisplayMode(.inline)
         .onDisappear { controller.disconnect() }

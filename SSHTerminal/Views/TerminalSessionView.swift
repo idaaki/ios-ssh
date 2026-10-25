@@ -46,12 +46,17 @@ final class TerminalSessionController: ObservableObject {
 
         var password: String?
         var keyPEM: String?
-        switch host.authMethod {
-        case .password:
-            password = try? KeychainStore.loadPassword(for: host.id)
-        case .privateKey:
-            keyPEM = (try? KeychainStore.load(account: host.id.uuidString))
-                .flatMap { String(data: $0, encoding: .utf8) }
+        do {
+            switch host.authMethod {
+            case .password:
+                password = try KeychainStore.loadPassword(for: host.id)
+            case .privateKey:
+                keyPEM = try KeychainStore.load(account: host.id.uuidString)
+                    .flatMap { String(data: $0, encoding: .utf8) }
+            }
+        } catch {
+            status = .failed("認証情報の読み込みに失敗しました")
+            return
         }
 
         let session = SSHSession(host: host, password: password, keyPEM: keyPEM) { [weak self] event in

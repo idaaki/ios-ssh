@@ -111,7 +111,13 @@ final class SSHSession: @unchecked Sendable {
         guard let writer else { return }
         var buffer = ByteBufferAllocator().buffer(capacity: bytes.count)
         buffer.writeBytes(bytes)
-        Task { try? await writer.write(buffer) }
+        Task {
+            do {
+                try await writer.write(buffer)
+            } catch {
+                onEvent(.failed("書き込みに失敗しました: \(error.localizedDescription)"))
+            }
+        }
     }
 
     func resize(cols: Int, rows: Int) {

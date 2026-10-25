@@ -109,4 +109,41 @@ final class SSHSessionIntegrationTests: XCTestCase {
         session.disconnect()
         XCTAssertTrue(box.connected, "鍵認証で接続できなかった。failure: \(box.failure ?? "なし")")
     }
+
+    func test_rsaKeyAuth_connects() async throws {
+        try XCTSkipUnless(serverReachable(), "Docker SSHサーバ未起動のためスキップ")
+        let keyPath = "/Users/kamo/works/ai/ios-ssh/.superpowers/sdd/2026-10-25-ios-ssh-client/testserver/testkey_rsa"
+        guard let keyPEM = try? String(contentsOfFile: keyPath) else {
+            throw XCTSkip("テストRSA鍵なしのためスキップ")
+        }
+
+        let host = Host(name: "test", hostname: Self.testHost, port: Self.testPort,
+                        username: Self.testUser, authMethod: .privateKey)
+
+        final class Box: @unchecked Sendable {
+            private let lock = NSLock()
+            private var _connected = false
+            private var _failure: String?
+            var connected: Bool { lock.lock(); defer { lock.unlock() }; return _connected }
+            var failure: String? { lock.lock(); defer { lock.unlock() }; return _failure }
+            func setConnected() { lock.lock(); _connected = true; lock.unlock() }
+            func setFailure(_ s: String) { lock.lock(); _failure = s; lock.unlock() }
+        }
+        let box = Box()
+        let session = SSHSession(host: host, password: nil, keyPEM: keyPEM) { event in
+            switch event {
+            case .connected: box.setConnected()
+            case .failed(let message): box.setFailure(message)
+            default: break
+            }
+        }
+        session.start(cols: 80, rows: 24)
+
+        let deadline = Date().addingTimeInterval(15)
+        while Date() < deadline && !box.connected && box.failure == nil {
+            try await Task.sleep(nanoseconds: 200_000_000)
+        }
+        session.disconnect()
+        XCTAssertTrue(box.connected, "RSA鍵認証で接続できなかった。failure: \(box.failure ?? "なし")")
+    }
 }

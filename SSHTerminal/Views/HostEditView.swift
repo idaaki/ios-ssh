@@ -105,9 +105,11 @@ struct HostEditView: View {
             let port = Int(portText), (1...65535).contains(port)
         else { return false }
 
+        let authChanged = existing != nil && existing!.authMethod != authMethod
         switch authMethod {
         case .password:
-            return !password.isEmpty || existing != nil
+            // 認証方式を切り替えた場合は新しいパスワードが必須
+            return !password.isEmpty || (existing != nil && !authChanged)
         case .privateKey:
             return keyImported
         }

@@ -4,6 +4,7 @@ struct HostListView: View {
     @StateObject private var store = HostStore()
     @State private var showingAdd = false
     @State private var editingHost: Host?
+    @State private var showingSettings = false
 
     var body: some View {
         NavigationStack {
@@ -44,6 +45,11 @@ struct HostListView: View {
             }
             .navigationTitle("ホスト")
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button { showingSettings = true } label: {
+                        Image(systemName: "gearshape")
+                    }
+                }
                 ToolbarItem(placement: .primaryAction) {
                     Button { showingAdd = true } label: {
                         Image(systemName: "plus")
@@ -55,6 +61,9 @@ struct HostListView: View {
             }
             .sheet(item: $editingHost) { host in
                 NavigationStack { HostEditView(store: store, existing: host) }
+            }
+            .sheet(isPresented: $showingSettings) {
+                NavigationStack { SettingsView() }
             }
         }
     }

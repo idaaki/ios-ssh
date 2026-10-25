@@ -54,10 +54,6 @@ targets:
         SWIFT_VERSION: 5.0
     dependencies:
       - target: SSHTerminal
-      - package: Citadel
-        product: Citadel
-      - package: swift-crypto
-        product: Crypto
 schemes:
   SSHTerminal:
     build:

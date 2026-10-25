@@ -46,7 +46,10 @@ struct TerminalViewRepresentable: UIViewRepresentable {
         func scrolled(source: TerminalView, position: Double) {}
 
         func requestOpenLink(source: TerminalView, link: String, params: [String: String]) {
-            guard let url = URL(string: link) else { return }
+            guard let url = URL(string: link),
+                  let scheme = url.scheme?.lowercased(),
+                  scheme == "http" || scheme == "https"
+            else { return }
             UIApplication.shared.open(url)
         }
 

@@ -85,6 +85,16 @@ final class TerminalSessionController: ObservableObject {
         session?.disconnect()
         session = nil
     }
+
+    /// キーボードの表示・非表示を切り替える。
+    func toggleKeyboard() {
+        guard let terminalView else { return }
+        if terminalView.isFirstResponder {
+            terminalView.resignFirstResponder()
+        } else {
+            _ = terminalView.becomeFirstResponder()
+        }
+    }
 }
 
 struct TerminalSessionView: View {
@@ -111,6 +121,16 @@ struct TerminalSessionView: View {
         )
         .navigationTitle(host.name)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    controller.toggleKeyboard()
+                } label: {
+                    Image(systemName: "keyboard")
+                }
+                .accessibilityLabel(Text("キーボード切り替え"))
+            }
+        }
         .onDisappear { controller.disconnect() }
         .overlay {
             if controller.status == .connecting {

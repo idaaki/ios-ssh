@@ -27,11 +27,14 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: local.sshterm.SSHTerminal
+        DEVELOPMENT_TEAM: 2PH8CFJ5MC
+        CODE_SIGN_STYLE: Automatic
         GENERATE_INFOPLIST_FILE: YES
         MARKETING_VERSION: 1.0
         CURRENT_PROJECT_VERSION: 1
         TARGETED_DEVICE_FAMILY: "1"
         SWIFT_VERSION: 5.0
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
     dependencies:
       - package: Citadel
         product: Citadel

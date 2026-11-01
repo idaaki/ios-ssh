@@ -170,7 +170,7 @@ struct HostEditView: View {
             port: Int(portText) ?? 22,
             username: username,
             authMethod: authMethod,
-            keyID: selectedKeyID
+            keyID: authMethod == .privateKey ? selectedKeyID : nil
         )
 
         do {

@@ -28,11 +28,7 @@ struct KeyGenerateView: View {
                         Text(resultPublicKey ?? "")
                             .font(.system(.caption, design: .monospaced))
                             .textSelection(.enabled)
-                        Button {
-                            UIPasteboard.general.string = resultPublicKey
-                        } label: {
-                            Label("公開鍵をコピー", systemImage: "doc.on.doc")
-                        }
+                        PublicKeyCopyButton(publicKey: resultPublicKey ?? "")
                     }
                     Section {
                         Text("この公開鍵を、接続先サーバーの ~/.ssh/authorized_keys に追加してください。")

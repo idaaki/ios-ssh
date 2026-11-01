@@ -36,11 +36,7 @@ struct KeyDetailView: View {
                 Text(key.publicKey)
                     .font(.system(.caption, design: .monospaced))
                     .textSelection(.enabled)
-                Button {
-                    UIPasteboard.general.string = key.publicKey
-                } label: {
-                    Label("公開鍵をコピー", systemImage: "doc.on.doc")
-                }
+                PublicKeyCopyButton(publicKey: key.publicKey)
             }
 
             if !users.isEmpty {

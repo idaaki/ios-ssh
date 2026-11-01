@@ -3,6 +3,7 @@ import UniformTypeIdentifiers
 
 struct HostEditView: View {
     let store: HostStore
+    let keyStore: KeyStore
     let existing: Host?
 
     @Environment(\.dismiss) private var dismiss
@@ -16,18 +17,21 @@ struct HostEditView: View {
     @State private var keyData: Data?
     @State private var keyFileName: String?
     @State private var keyImported: Bool
+    @State private var selectedKeyID: UUID?
     @State private var importingKey = false
     @State private var errorMessage: String?
 
-    init(store: HostStore, existing: Host?) {
+    init(store: HostStore, keyStore: KeyStore, existing: Host?) {
         self.store = store
+        self.keyStore = keyStore
         self.existing = existing
         _name = State(initialValue: existing?.name ?? "")
         _hostname = State(initialValue: existing?.hostname ?? "")
         _portText = State(initialValue: String(existing?.port ?? 22))
         _username = State(initialValue: existing?.username ?? "")
         _authMethod = State(initialValue: existing?.authMethod ?? .password)
-        _keyImported = State(initialValue: existing?.authMethod == .privateKey)
+        _keyImported = State(initialValue: existing != nil && existing!.authMethod == .privateKey && existing!.keyID == nil)
+        _selectedKeyID = State(initialValue: existing?.keyID)
     }
 
     var body: some View {
@@ -58,6 +62,24 @@ struct HostEditView: View {
                         text: $password
                     )
                 case .privateKey:
+                    if !keyStore.keys.isEmpty {
+                        Menu {
+                            ForEach(keyStore.keys) { key in
+                                Button(key.name) {
+                                    selectedKeyID = key.id
+                                    keyData = nil
+                                    keyImported = false
+                                }
+                            }
+                        } label: {
+                            HStack {
+                                Text(selectedKey?.name ?? "管理鍵を選択")
+                                Image(systemName: "chevron.up.chevron.down")
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                    }
                     HStack {
                         Button(keyImported ? (keyFileName ?? "インポート済み") : "鍵ファイルを選択") {
                             importingKey = true
@@ -97,6 +119,10 @@ struct HostEditView: View {
         }
     }
 
+    private var selectedKey: SSHKey? {
+        selectedKeyID.flatMap { keyStore.key(id: $0) }
+    }
+
     private var isValid: Bool {
         guard
             !name.trimmingCharacters(in: .whitespaces).isEmpty,
@@ -111,7 +137,7 @@ struct HostEditView: View {
             // 認証方式を切り替えた場合は新しいパスワードが必須
             return !password.isEmpty || (existing != nil && !authChanged)
         case .privateKey:
-            return keyImported
+            return keyImported || selectedKeyID != nil
         }
     }
 
@@ -130,6 +156,7 @@ struct HostEditView: View {
             keyData = data
             keyImported = true
             keyFileName = url.lastPathComponent
+            selectedKeyID = nil
         case .failure:
             errorMessage = "鍵ファイルを読み込めませんでした。"
         }
@@ -142,13 +169,17 @@ struct HostEditView: View {
             hostname: hostname.trimmingCharacters(in: .whitespaces),
             port: Int(portText) ?? 22,
             username: username,
-            authMethod: authMethod
+            authMethod: authMethod,
+            keyID: selectedKeyID
         )
 
         do {
             switch authMethod {
             case .password where !password.isEmpty:
                 try KeychainStore.savePassword(password, for: host.id)
+            case .privateKey where selectedKeyID != nil:
+                // 管理鍵を使用 (秘密鍵は鍵管理側で保存済み)。旧インポート鍵が残っていれば掃除
+                try? KeychainStore.delete(account: host.id.uuidString)
             case .privateKey where keyData != nil:
                 try KeychainStore.save(keyData!, account: host.id.uuidString)
             default:

@@ -64,10 +64,10 @@ struct HostListView: View {
                 }
             }
             .sheet(isPresented: $showingAdd) {
-                NavigationStack { HostEditView(store: store, existing: nil) }
+                NavigationStack { HostEditView(store: store, keyStore: keyStore, existing: nil) }
             }
             .sheet(item: $editingHost) { host in
-                NavigationStack { HostEditView(store: store, existing: host) }
+                NavigationStack { HostEditView(store: store, keyStore: keyStore, existing: host) }
             }
             .sheet(isPresented: $showingSettings) {
                 NavigationStack { SettingsView() }

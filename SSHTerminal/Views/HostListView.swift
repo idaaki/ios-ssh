@@ -6,6 +6,7 @@ struct HostListView: View {
     @State private var showingAdd = false
     @State private var editingHost: Host?
     @State private var showingSettings = false
+    @State private var showingKeys = false
 
     var body: some View {
         NavigationStack {
@@ -47,6 +48,11 @@ struct HostListView: View {
             .navigationTitle("ホスト")
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
+                    Button { showingKeys = true } label: {
+                        Image(systemName: "key")
+                    }
+                }
+                ToolbarItem(placement: .topBarLeading) {
                     Button { showingSettings = true } label: {
                         Image(systemName: "gearshape")
                     }
@@ -65,6 +71,9 @@ struct HostListView: View {
             }
             .sheet(isPresented: $showingSettings) {
                 NavigationStack { SettingsView() }
+            }
+            .navigationDestination(isPresented: $showingKeys) {
+                KeyListView(hostStore: store, keyStore: keyStore)
             }
         }
     }

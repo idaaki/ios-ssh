@@ -2,6 +2,7 @@ import SwiftUI
 
 struct HostListView: View {
     @StateObject private var store = HostStore()
+    @StateObject private var keyStore = KeyStore()
     @State private var showingAdd = false
     @State private var editingHost: Host?
     @State private var showingSettings = false

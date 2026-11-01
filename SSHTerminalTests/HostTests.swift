@@ -14,4 +14,27 @@ final class HostTests: XCTestCase {
         XCTAssertEqual(host.port, 22)
         XCTAssertNotNil(host.id)
     }
+
+    func test_keyID_defaultsToNil() {
+        let host = Host(name: "t", hostname: "h", username: "u", authMethod: .privateKey)
+        XCTAssertNil(host.keyID)
+    }
+
+    func test_codable_keyID_roundTrip() throws {
+        let keyID = UUID()
+        var host = Host(name: "t", hostname: "h", username: "u", authMethod: .privateKey)
+        host.keyID = keyID
+
+        let data = try JSONEncoder().encode(host)
+        let decoded = try JSONDecoder().decode(Host.self, from: data)
+        XCTAssertEqual(decoded.keyID, keyID)
+    }
+
+    /// keyID導入前の既存hosts.json (keyIDキーなし) がそのまま復号できること
+    func test_codable_decodesLegacyJSONWithoutKeyID() throws {
+        let legacy = #"{"id":"11111111-2222-3333-4444-555555555555","name":"t","hostname":"h","port":22,"username":"u","authMethod":"privateKey"}"#
+        let host = try JSONDecoder().decode(Host.self, from: Data(legacy.utf8))
+        XCTAssertEqual(host.authMethod, .privateKey)
+        XCTAssertNil(host.keyID)
+    }
 }

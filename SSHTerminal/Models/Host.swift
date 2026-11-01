@@ -12,6 +12,8 @@ struct Host: Codable, Identifiable, Equatable {
     var port: Int
     var username: String
     var authMethod: AuthMethod
+    /// 管理鍵を使用する場合のSSHKey.id (nil = インポート鍵/パスワード)
+    var keyID: UUID?
 
     init(
         id: UUID = UUID(),
@@ -19,7 +21,8 @@ struct Host: Codable, Identifiable, Equatable {
         hostname: String,
         port: Int = 22,
         username: String,
-        authMethod: AuthMethod
+        authMethod: AuthMethod,
+        keyID: UUID? = nil
     ) {
         self.id = id
         self.name = name
@@ -27,5 +30,6 @@ struct Host: Codable, Identifiable, Equatable {
         self.port = port
         self.username = username
         self.authMethod = authMethod
+        self.keyID = keyID
     }
 }

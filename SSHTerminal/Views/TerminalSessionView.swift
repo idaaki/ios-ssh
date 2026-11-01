@@ -51,7 +51,8 @@ final class TerminalSessionController: ObservableObject {
             case .password:
                 password = try KeychainStore.loadPassword(for: host.id)
             case .privateKey:
-                keyPEM = try KeychainStore.load(account: host.id.uuidString)
+                let account = host.keyID.map { KeychainStore.keyAccount(for: $0) } ?? host.id.uuidString
+                keyPEM = try KeychainStore.load(account: account)
                     .flatMap { String(data: $0, encoding: .utf8) }
             }
         } catch {

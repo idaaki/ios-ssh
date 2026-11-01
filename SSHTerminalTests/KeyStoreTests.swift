@@ -46,7 +46,7 @@ final class KeyStoreTests: XCTestCase {
         try store.add(key, privateKeyPEM: Data("pem".utf8))
 
         key.name = "renamed"
-        store.update(key)
+        try store.update(key)
 
         let reloaded = KeyStore(fileURL: fileURL)
         XCTAssertEqual(reloaded.keys.first?.name, "renamed")
@@ -72,5 +72,40 @@ final class KeyStoreTests: XCTestCase {
 
     func test_load_missingFile_givesEmptyList() {
         XCTAssertTrue(KeyStore(fileURL: fileURL).keys.isEmpty)
+    }
+
+    func test_add_corruptKeysFile_throwsAndDoesNotOverwrite() throws {
+        try Data("not json".utf8).write(to: fileURL)
+        let store = KeyStore(fileURL: fileURL)
+
+        XCTAssertThrowsError(try store.add(makeKey(), privateKeyPEM: Data("pem".utf8))) { error in
+            XCTAssertEqual(error as? KeyStoreError, .storeUnavailable)
+        }
+        // 破損ファイルは上書きされず内容が保持される
+        XCTAssertEqual(try String(contentsOf: fileURL, encoding: .utf8), "not json")
+    }
+
+    func test_update_corruptKeysFile_throws() throws {
+        try Data("not json".utf8).write(to: fileURL)
+        let store = KeyStore(fileURL: fileURL)
+        XCTAssertThrowsError(try store.update(makeKey()))
+    }
+
+    func test_delete_corruptKeysFile_throws() throws {
+        try Data("not json".utf8).write(to: fileURL)
+        let store = KeyStore(fileURL: fileURL)
+        XCTAssertThrowsError(try store.delete(id: keyID))
+    }
+
+    func test_add_unwritableFile_throwsAndRollsBack() throws {
+        // fileURLにディレクトリを指定すると保存に失敗する
+        let dirURL = dir.appendingPathComponent("unwritable.json")
+        try FileManager.default.createDirectory(at: dirURL, withIntermediateDirectories: true)
+        let store = KeyStore(fileURL: dirURL)
+
+        XCTAssertThrowsError(try store.add(makeKey(), privateKeyPEM: Data("pem".utf8)))
+        XCTAssertTrue(store.keys.isEmpty)
+        // Keychainへの保存も行われていない
+        XCTAssertNil(try KeychainStore.load(account: KeychainStore.keyAccount(for: keyID)))
     }
 }

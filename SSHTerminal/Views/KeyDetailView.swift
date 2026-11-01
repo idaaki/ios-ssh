@@ -6,6 +6,7 @@ struct KeyDetailView: View {
     let key: SSHKey
 
     @State private var name: String
+    @State private var errorMessage: String?
 
     init(keyStore: KeyStore, hostStore: HostStore, key: SSHKey) {
         self.keyStore = keyStore
@@ -58,11 +59,26 @@ struct KeyDetailView: View {
                     .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
             }
         }
+        .alert(
+            "エラー",
+            isPresented: Binding(
+                get: { errorMessage != nil },
+                set: { if !$0 { errorMessage = nil } }
+            )
+        ) {
+            Button("OK") { errorMessage = nil }
+        } message: {
+            if let errorMessage { Text(errorMessage) }
+        }
     }
 
     private func saveName() {
         var updated = key
         updated.name = name.trimmingCharacters(in: .whitespaces)
-        keyStore.update(updated)
+        do {
+            try keyStore.update(updated)
+        } catch {
+            errorMessage = "保存に失敗しました。"
+        }
     }
 }

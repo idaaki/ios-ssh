@@ -73,6 +73,7 @@ struct KeyGenerateView: View {
     }
 
     private func generate() {
+        guard resultKey == nil else { return }
         let trimmed = name.trimmingCharacters(in: .whitespaces)
         let generated = SSHKeyGenerator.generate(comment: trimmed)
         let key = SSHKey(name: trimmed, publicKey: generated.publicKey)

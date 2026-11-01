@@ -1,9 +1,23 @@
 import Foundation
 
+enum KeyStoreError: LocalizedError, Equatable {
+    /// keys.jsonが存在するのに復号できない状態での操作 (保存による上書きを防ぐ)
+    case storeUnavailable
+
+    var errorDescription: String? {
+        switch self {
+        case .storeUnavailable:
+            return "鍵一覧の読み込みに失敗したため、鍵の保存・変更はできません。"
+        }
+    }
+}
+
 @MainActor
 final class KeyStore: ObservableObject {
     @Published private(set) var keys: [SSHKey] = []
     private let fileURL: URL
+    /// keys.jsonが存在するのに復号できない場合true (保存による破壊を防ぐ)
+    private var loadFailed = false
 
     init(fileURL: URL = KeyStore.defaultFileURL()) {
         self.fileURL = fileURL
@@ -17,25 +31,52 @@ final class KeyStore: ObservableObject {
     }
 
     /// 鍵を追加し、秘密鍵PEMをKeychainへ保存する。
-    /// Keychain保存に失敗した場合は一覧へ追加しない。
+    /// JSON保存→Keychain保存の順で行い、失敗時は一覧をロールバックする。
     func add(_ key: SSHKey, privateKeyPEM: Data) throws {
-        try KeychainStore.save(privateKeyPEM, account: KeychainStore.keyAccount(for: key.id))
+        try preflight()
         keys.append(key)
-        save()
+        do {
+            try save()
+        } catch {
+            keys.removeAll { $0.id == key.id }
+            throw error
+        }
+        do {
+            try KeychainStore.save(privateKeyPEM, account: KeychainStore.keyAccount(for: key.id))
+        } catch {
+            keys.removeAll { $0.id == key.id }
+            try? save()
+            throw error
+        }
     }
 
     /// 名称などのメタ情報を更新する (秘密鍵は変更しない)。
-    func update(_ key: SSHKey) {
+    func update(_ key: SSHKey) throws {
+        try preflight()
         guard let index = keys.firstIndex(where: { $0.id == key.id }) else { return }
+        let previous = keys[index]
         keys[index] = key
-        save()
+        do {
+            try save()
+        } catch {
+            keys[index] = previous
+            throw error
+        }
     }
 
-    /// 鍵を一覧とKeychainから削除する。
+    /// 鍵を一覧から削除してから、Keychainの秘密鍵を削除する。
+    /// Keychain削除に失敗した場合は一覧からは消えた状態になるが、
+    /// 使用できない参照が残るより孤立した秘密鍵が残る方が安全なためこの順序とする。
     func delete(id: UUID) throws {
-        try KeychainStore.delete(account: KeychainStore.keyAccount(for: id))
+        try preflight()
         keys.removeAll { $0.id == id }
-        save()
+        do {
+            try save()
+        } catch {
+            load()
+            throw error
+        }
+        try KeychainStore.delete(account: KeychainStore.keyAccount(for: id))
     }
 
     func key(id: UUID) -> SSHKey? {
@@ -43,15 +84,31 @@ final class KeyStore: ObservableObject {
     }
 
     private func load() {
-        guard
-            let data = try? Data(contentsOf: fileURL),
-            let decoded = try? JSONDecoder().decode([SSHKey].self, from: data)
-        else { return }
-        keys = decoded
+        let data: Data
+        do {
+            data = try Data(contentsOf: fileURL)
+        } catch {
+            // ファイルなし等は空一覧として扱う
+            keys = []
+            loadFailed = false
+            return
+        }
+        do {
+            keys = try JSONDecoder().decode([SSHKey].self, from: data)
+            loadFailed = false
+        } catch {
+            // ファイルは存在するが復号できない → 保存による上書きを禁止
+            keys = []
+            loadFailed = true
+        }
     }
 
-    private func save() {
-        guard let data = try? JSONEncoder().encode(keys) else { return }
-        try? data.write(to: fileURL, options: .atomic)
+    private func save() throws {
+        let data = try JSONEncoder().encode(keys)
+        try data.write(to: fileURL, options: .atomic)
+    }
+
+    private func preflight() throws {
+        if loadFailed { throw KeyStoreError.storeUnavailable }
     }
 }

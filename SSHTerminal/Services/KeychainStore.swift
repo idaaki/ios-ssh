@@ -46,6 +46,12 @@ enum KeychainStore {
         try load(account: hostID.uuidString).flatMap { String(data: $0, encoding: .utf8) }
     }
 
+    /// 管理鍵の秘密鍵を保存するKeychainアカウント。
+    /// ホスト直保存 (account = host UUID) と名前空間を分離する。
+    static func keyAccount(for keyID: UUID) -> String {
+        "key.\(keyID.uuidString)"
+    }
+
     private static func baseQuery(account: String) -> [String: Any] {
         [
             kSecClass as String: kSecClassGenericPassword,

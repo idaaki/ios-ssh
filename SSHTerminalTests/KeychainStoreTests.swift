@@ -40,4 +40,9 @@ final class KeychainStoreTests: XCTestCase {
         try KeychainStore.savePassword("p@ss", for: id)
         XCTAssertEqual(try KeychainStore.loadPassword(for: id), "p@ss")
     }
+
+    func test_keyAccount_usesKeyPrefix() {
+        let id = UUID()
+        XCTAssertEqual(KeychainStore.keyAccount(for: id), "key.\(id.uuidString)")
+    }
 }

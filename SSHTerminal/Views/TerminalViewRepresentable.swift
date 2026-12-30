@@ -10,7 +10,7 @@ struct TerminalViewRepresentable: UIViewRepresentable {
     let foregroundHex: String
 
     func makeUIView(context: Context) -> TerminalView {
-        let view = TerminalView(frame: .zero)
+        let view = IMETerminalView(frame: .zero)
         view.terminalDelegate = context.coordinator
         view.inputAccessoryView = SpecialKeysInputAccessory(terminalView: view)
         applyAppearance(to: view)

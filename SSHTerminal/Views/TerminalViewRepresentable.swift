@@ -1,6 +1,43 @@
 import SwiftUI
 import SwiftTerm
 
+/// 設定画面で変えられる端末の見た目。
+struct TerminalAppearance: Equatable {
+    let fontSize: Double
+    let backgroundHex: String
+    let foregroundHex: String
+
+    @MainActor
+    func apply(to view: TerminalView) {
+        applyFont(to: view)
+        applyColors(to: view)
+    }
+
+    /// SwiftTermはフォントを設定すると、サイズがある端末のモード(カーソルキーやスクロール領域など)を初期化する。
+    /// 動作中のプログラムの表示を崩さないよう、変わったときだけ、サイズを0にした状態で設定する。
+    @MainActor
+    private func applyFont(to view: TerminalView) {
+        let font = UIFont.monospacedSystemFont(ofSize: fontSize, weight: .regular)
+        guard font != view.font else { return }
+        let size = view.frame.size
+        view.frame.size = .zero
+        view.layoutIfNeeded()
+        view.font = font
+        view.frame.size = size
+        view.layoutIfNeeded()
+    }
+
+    @MainActor
+    func applyColors(to view: TerminalView) {
+        if let background = UIColor(hex: backgroundHex) {
+            view.nativeBackgroundColor = background
+        }
+        if let foreground = UIColor(hex: foregroundHex) {
+            view.nativeForegroundColor = foreground
+        }
+    }
+}
+
 struct TerminalViewRepresentable: UIViewRepresentable {
     let onReady: (TerminalView) -> Void
     let onInput: ([UInt8]) -> Void
@@ -24,13 +61,8 @@ struct TerminalViewRepresentable: UIViewRepresentable {
     }
 
     private func applyAppearance(to view: TerminalView) {
-        view.font = UIFont.monospacedSystemFont(ofSize: fontSize, weight: .regular)
-        if let background = UIColor(hex: backgroundHex) {
-            view.nativeBackgroundColor = background
-        }
-        if let foreground = UIColor(hex: foregroundHex) {
-            view.nativeForegroundColor = foreground
-        }
+        TerminalAppearance(fontSize: fontSize, backgroundHex: backgroundHex, foregroundHex: foregroundHex)
+            .apply(to: view)
     }
 
     func makeCoordinator() -> Coordinator {
@@ -40,6 +72,8 @@ struct TerminalViewRepresentable: UIViewRepresentable {
     @MainActor
     final class Coordinator: NSObject, TerminalViewDelegate {
         weak var terminalView: TerminalView?
+        /// テストでは専用のものに差し替える。
+        var pasteboard = UIPasteboard.general
         private let onInput: ([UInt8]) -> Void
         private let onResize: (Int, Int) -> Void
 
@@ -70,8 +104,10 @@ struct TerminalViewRepresentable: UIViewRepresentable {
 
         func bell(source: TerminalView) {}
 
+        /// 見えていないタブのサーバーに、別のタブへ貼り付ける内容をすり替えさせない。
         func clipboardCopy(source: TerminalView, content: Data) {
-            UIPasteboard.general.string = String(data: content, encoding: .utf8)
+            guard source.window != nil else { return }
+            pasteboard.string = String(data: content, encoding: .utf8)
         }
 
         func clipboardRead(source: TerminalView) -> Data? { nil }

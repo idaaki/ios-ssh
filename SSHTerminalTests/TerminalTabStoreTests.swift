@@ -336,6 +336,55 @@ final class TerminalTabStoreTests: XCTestCase {
         XCTAssertFalse(a.isDisconnected)
     }
 
+    // MARK: - 踏み台の経路の解決
+
+    func test_sshSessionFactory_withoutJumpHost_createsConnection() throws {
+        let host = makeHost()
+        let makeConnection = TerminalTabStore.sshSessionFactory(hosts: { [host] })
+        XCTAssertNoThrow(try makeConnection(host) { _ in })
+    }
+
+    /// 生成時ではなく、接続のたびにその時点のホスト一覧を使う
+    func test_sshSessionFactory_resolvesRouteWithLatestHosts() throws {
+        var bastion = makeHost(name: "bastion")
+        var web = makeHost(name: "web")
+        web.jumpHostID = bastion.id
+        var hosts = [web]
+        let makeConnection = TerminalTabStore.sshSessionFactory(hosts: { hosts })
+
+        XCTAssertThrowsError(try makeConnection(web) { _ in }) {
+            XCTAssertEqual($0 as? JumpHostError, .notFound(hostName: "web"))
+        }
+        hosts = [web, bastion]
+        XCTAssertNoThrow(try makeConnection(web) { _ in })
+
+        bastion.jumpHostID = web.id
+        hosts = [web, bastion]
+        XCTAssertThrowsError(try makeConnection(web) { _ in }) {
+            XCTAssertEqual($0 as? JumpHostError, .cycle(hostName: "web"))
+        }
+    }
+
+    /// 再接続でも、踏み台の最新の設定で経路を解決し直す
+    func test_reconnect_resolvesRouteWithLatestHosts() async throws {
+        var bastion = makeHost(name: "bastion")
+        var web = makeHost(name: "web")
+        web.jumpHostID = bastion.id
+        bastion.jumpHostID = web.id
+        var hosts = [web, bastion]
+        let store = TerminalTabStore(makeConnection: TerminalTabStore.sshSessionFactory(hosts: { hosts }))
+        let tab = store.open(web)
+        tab.handleSize(cols: 80, rows: 24)
+        let cycle = try XCTUnwrap(JumpHostError.cycle(hostName: "web").errorDescription)
+        await waitUntil("循環による失敗") { tab.status == .failed(cycle) }
+
+        bastion.jumpHostID = UUID()
+        hosts = [web, bastion]
+        tab.reconnect()
+        let notFound = try XCTUnwrap(JumpHostError.notFound(hostName: "bastion").errorDescription)
+        await waitUntil("参照先不明による失敗") { tab.status == .failed(notFound) }
+    }
+
     // MARK: - 解放
 
     @MainActor

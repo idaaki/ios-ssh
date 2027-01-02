@@ -32,6 +32,12 @@ final class HostStore: ObservableObject {
         save()
     }
 
+    /// 指定したホストを直接の踏み台にしているホスト
+    func hosts(usingJumpHost id: UUID) -> [Host] {
+        // 自分自身を参照する壊れたデータも削除できるよう、自身は除く
+        hosts.filter { $0.jumpHostID == id && $0.id != id }
+    }
+
     private func load() {
         guard
             let data = try? Data(contentsOf: fileURL),

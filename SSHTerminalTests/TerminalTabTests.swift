@@ -378,6 +378,18 @@ final class TerminalTabTests: XCTestCase {
         await waitUntil("失敗") { tab.status == .failed("認証情報の読み込みに失敗しました") }
     }
 
+    // MARK: 踏み台の経路の失敗
+
+    func test_factoryThrowsJumpHostError_showsItsDescription() async throws {
+        for error in [JumpHostError.notFound(hostName: "本番web"), .cycle(hostName: "本番web")] {
+            let store = TerminalTabStore(makeConnection: { _, _ in throw error })
+            let tab = store.open(makeHost())
+            tab.handleSize(cols: 80, rows: 24)
+            let message = try XCTUnwrap(error.errorDescription)
+            await waitUntil("失敗") { tab.status == .failed(message) }
+        }
+    }
+
     // MARK: 再接続
 
     func test_reconnectAfterClosed_startsNewConnectionWithLastSize() async throws {

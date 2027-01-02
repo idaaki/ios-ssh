@@ -15,7 +15,9 @@ final class TerminalTabStore: ObservableObject {
         tabs.first { $0.id == selectedID }
     }
 
-    init(makeConnection: @escaping ConnectionFactory = TerminalTabStore.makeSSHSession) {
+    init(
+        makeConnection: @escaping ConnectionFactory = { try TerminalTabStore.sshSessionFactory(hosts: { [] })($0, $1) }
+    ) {
         self.makeConnection = makeConnection
     }
 
@@ -56,9 +58,19 @@ final class TerminalTabStore: ObservableObject {
         return title
     }
 
-    private static func makeSSHSession(
-        host: Host, onEvent: @escaping @Sendable (SSHSession.Event) -> Void
-    ) throws -> TerminalConnection {
+    /// 踏み台の最新の設定を使うよう、接続のたびにhosts()から経路を解決する。
+    static func sshSessionFactory(hosts: @escaping @MainActor () -> [Host]) -> ConnectionFactory {
+        { host, onEvent in
+            let jumps = try JumpHostRoute.jumps(for: host, in: hosts()).map(makeHop)
+            let target = try makeHop(for: host)
+            return SSHSession(
+                jumps: jumps, host: host, password: target.password, keyPEM: target.keyPEM, onEvent: onEvent
+            )
+        }
+    }
+
+    /// 登録済みの認証情報を読み込む。
+    private static func makeHop(for host: Host) throws -> SSHHop {
         var password: String?
         var keyPEM: String?
         switch host.authMethod {
@@ -69,6 +81,6 @@ final class TerminalTabStore: ObservableObject {
             keyPEM = try KeychainStore.load(account: account)
                 .flatMap { String(data: $0, encoding: .utf8) }
         }
-        return SSHSession(host: host, password: password, keyPEM: keyPEM, onEvent: onEvent)
+        return SSHHop(host: host, password: password, keyPEM: keyPEM)
     }
 }

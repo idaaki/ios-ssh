@@ -37,4 +37,26 @@ final class HostTests: XCTestCase {
         XCTAssertEqual(host.authMethod, .privateKey)
         XCTAssertNil(host.keyID)
     }
+
+    func test_jumpHostID_defaultsToNil() {
+        let host = Host(name: "t", hostname: "h", username: "u", authMethod: .password)
+        XCTAssertNil(host.jumpHostID)
+    }
+
+    func test_codable_jumpHostID_roundTrip() throws {
+        let jumpHostID = UUID()
+        let host = Host(name: "t", hostname: "h", username: "u", authMethod: .password, jumpHostID: jumpHostID)
+        let data = try JSONEncoder().encode(host)
+        let decoded = try JSONDecoder().decode(Host.self, from: data)
+        XCTAssertEqual(decoded.jumpHostID, jumpHostID)
+        XCTAssertEqual(decoded, host)
+    }
+
+    /// jumpHostID導入前の既存hosts.json (jumpHostIDキーなし) がそのまま復号できること
+    func test_codable_decodesLegacyJSONWithoutJumpHostID() throws {
+        let legacy = #"{"id":"11111111-2222-3333-4444-555555555555","name":"t","hostname":"h","port":22,"username":"u","authMethod":"privateKey","keyID":"AAAAAAAA-2222-3333-4444-555555555555"}"#
+        let host = try JSONDecoder().decode(Host.self, from: Data(legacy.utf8))
+        XCTAssertNil(host.jumpHostID)
+        XCTAssertEqual(host.keyID, UUID(uuidString: "AAAAAAAA-2222-3333-4444-555555555555"))
+    }
 }

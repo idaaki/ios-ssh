@@ -123,6 +123,8 @@ final class TerminalTab: ObservableObject, Identifiable {
             self.connection = connection
             sentSize = size
             connection.start(cols: size.cols, rows: size.rows)
+        } catch let error as JumpHostError {
+            status = .failed(error.localizedDescription)
         } catch {
             status = .failed("認証情報の読み込みに失敗しました")
         }

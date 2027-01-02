@@ -2,13 +2,14 @@ import SwiftUI
 
 struct HostListView: View {
     @ObservedObject var tabStore: TerminalTabStore
-    @StateObject private var store = HostStore()
+    @ObservedObject var store: HostStore
     @StateObject private var keyStore = KeyStore()
     @State private var showingAdd = false
     @State private var editingHost: Host?
     @State private var showingSettings = false
     @State private var showingKeys = false
     @State private var showingTabs = false
+    @State private var errorMessage: String?
 
     var body: some View {
         NavigationStack {
@@ -69,6 +70,17 @@ struct HostListView: View {
             .onChange(of: tabStore.tabs.isEmpty) { _, isEmpty in
                 if isEmpty { showingTabs = false }
             }
+            .alert(
+                "エラー",
+                isPresented: Binding(
+                    get: { errorMessage != nil },
+                    set: { if !$0 { errorMessage = nil } }
+                )
+            ) {
+                Button("OK") { errorMessage = nil }
+            } message: {
+                if let errorMessage { Text(errorMessage) }
+            }
         }
     }
 
@@ -82,15 +94,22 @@ struct HostListView: View {
                     Text("\(host.username)@\(host.hostname):\(host.port)")
                         .font(.caption)
                         .foregroundStyle(.secondary)
+                    if let jumpHost = store.hosts.first(where: { $0.id == host.jumpHostID }) {
+                        Text("\(jumpHost.name) 経由")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
                 }
             }
         }
         .swipeActions {
-            Button(role: .destructive) {
+            // destructiveは行を消す表示になるため、削除を拒否するときは使わない
+            Button(role: store.hosts(usingJumpHost: host.id).isEmpty ? .destructive : nil) {
                 delete(host)
             } label: {
                 Label("削除", systemImage: "trash")
             }
+            .tint(.red)
             Button {
                 editingHost = host
             } label: {
@@ -108,6 +127,12 @@ struct HostListView: View {
     }
 
     private func delete(_ host: Host) {
+        let users = store.hosts(usingJumpHost: host.id)
+        guard users.isEmpty else {
+            let names = users.map { "「\($0.name)」" }.joined(separator: "、")
+            errorMessage = "「\(host.name)」は次のホストの踏み台として使用中のため、削除できません: \(names)"
+            return
+        }
         store.delete(id: host.id)
         try? KeychainStore.delete(account: host.id.uuidString)
     }

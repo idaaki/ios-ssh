@@ -18,6 +18,7 @@ struct HostEditView: View {
     @State private var keyFileName: String?
     @State private var keyImported: Bool
     @State private var selectedKeyID: UUID?
+    @State private var jumpHostID: UUID?
     @State private var importingKey = false
     @State private var errorMessage: String?
 
@@ -32,6 +33,7 @@ struct HostEditView: View {
         _authMethod = State(initialValue: existing?.authMethod ?? .password)
         _keyImported = State(initialValue: existing != nil && existing!.authMethod == .privateKey && existing!.keyID == nil)
         _selectedKeyID = State(initialValue: existing?.keyID)
+        _jumpHostID = State(initialValue: existing?.jumpHostID)
     }
 
     var body: some View {
@@ -47,6 +49,19 @@ struct HostEditView: View {
                 TextField("ユーザ名", text: $username)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
+            }
+
+            Section {
+                Picker("踏み台 (ProxyJump)", selection: $jumpHostID) {
+                    Text("なし").tag(UUID?.none)
+                    ForEach(jumpHostCandidates) { host in
+                        Text(host.name).tag(Optional(host.id))
+                    }
+                    // 参照先不明や循環の設定を、気付かないうちに「なし」へ変えない
+                    if let jumpHostID, !jumpHostCandidates.contains(where: { $0.id == jumpHostID }) {
+                        Text("利用できない踏み台").tag(Optional(jumpHostID))
+                    }
+                }
             }
 
             Section("認証") {
@@ -123,6 +138,10 @@ struct HostEditView: View {
         selectedKeyID.flatMap { keyStore.key(id: $0) }
     }
 
+    private var jumpHostCandidates: [Host] {
+        JumpHostRoute.candidates(for: existing?.id, in: store.hosts)
+    }
+
     private var isValid: Bool {
         guard
             !name.trimmingCharacters(in: .whitespaces).isEmpty,
@@ -170,7 +189,8 @@ struct HostEditView: View {
             port: Int(portText) ?? 22,
             username: username,
             authMethod: authMethod,
-            keyID: authMethod == .privateKey ? selectedKeyID : nil
+            keyID: authMethod == .privateKey ? selectedKeyID : nil,
+            jumpHostID: jumpHostID
         )
 
         do {

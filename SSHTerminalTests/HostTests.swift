@@ -60,6 +60,16 @@ final class HostTests: XCTestCase {
         XCTAssertEqual(host.keyID, UUID(uuidString: "AAAAAAAA-2222-3333-4444-555555555555"))
     }
 
+    func test_codable_groupID_roundTrip() throws {
+        let groupID = UUID()
+        let host = Host(name: "t", hostname: "h", username: "u", authMethod: .password, groupID: groupID)
+        let data = try JSONEncoder().encode(host)
+        let decoded = try JSONDecoder().decode(Host.self, from: data)
+        XCTAssertEqual(decoded.groupID, groupID)
+        XCTAssertEqual(decoded, host)
+        XCTAssertNil(Host(name: "t", hostname: "h", username: "u", authMethod: .password).groupID)
+    }
+
     // MARK: ショートカット
 
     func test_shortcuts_defaultsToEmpty() {

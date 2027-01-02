@@ -32,6 +32,18 @@ final class HostStore: ObservableObject {
         save()
     }
 
+    /// グループに所属する全ホストを未分類に戻す。
+    func removeAllFromGroup(id: UUID) {
+        // 読み込めなかったhosts.jsonを空の一覧で上書きしないよう、対象がなければ保存しない
+        guard hosts.contains(where: { $0.groupID == id }) else { return }
+        hosts = hosts.map { host in
+            var host = host
+            if host.groupID == id { host.groupID = nil }
+            return host
+        }
+        save()
+    }
+
     /// 指定したホストを直接の踏み台にしているホスト
     func hosts(usingJumpHost id: UUID) -> [Host] {
         // 自分自身を参照する壊れたデータも削除できるよう、自身は除く

@@ -4,11 +4,14 @@ import SwiftUI
 struct TerminalTabsView: View {
     @ObservedObject var tabStore: TerminalTabStore
     @ObservedObject var hostStore: HostStore
+    @ObservedObject var groupStore: HostGroupStore
     @State private var closingTab: TerminalTab?
 
     var body: some View {
         VStack(spacing: 0) {
-            TerminalTabBar(tabStore: tabStore, hosts: hostStore.hosts, onClose: requestClose)
+            TerminalTabBar(
+                tabStore: tabStore, hosts: hostStore.hosts, groups: groupStore.groups, onClose: requestClose
+            )
             if let tab = tabStore.selectedTab {
                 TerminalTabContent(tab: tab, reconnectHost: reconnectHost(for: tab))
             }

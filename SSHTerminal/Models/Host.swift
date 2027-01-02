@@ -16,6 +16,8 @@ struct Host: Codable, Identifiable, Equatable {
     var keyID: UUID?
     /// 踏み台にするHost.id (nil = 直接接続)
     var jumpHostID: UUID?
+    /// 所属するHostGroup.id (nil = 未分類)
+    var groupID: UUID?
     /// ターミナル画面のメニューから実行するテキスト
     @EmptyIfMissing var shortcuts: [String]
 
@@ -28,6 +30,7 @@ struct Host: Codable, Identifiable, Equatable {
         authMethod: AuthMethod,
         keyID: UUID? = nil,
         jumpHostID: UUID? = nil,
+        groupID: UUID? = nil,
         shortcuts: [String] = []
     ) {
         self.id = id
@@ -38,6 +41,7 @@ struct Host: Codable, Identifiable, Equatable {
         self.authMethod = authMethod
         self.keyID = keyID
         self.jumpHostID = jumpHostID
+        self.groupID = groupID
         self.shortcuts = shortcuts
     }
 

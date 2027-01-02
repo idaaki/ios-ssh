@@ -5,6 +5,7 @@ struct KeyListView: View {
     @ObservedObject var keyStore: KeyStore
 
     @State private var showingGenerate = false
+    @State private var showingImport = false
     @State private var errorMessage: String?
 
     var body: some View {
@@ -13,7 +14,7 @@ struct KeyListView: View {
                 ContentUnavailableView(
                     "鍵がありません",
                     systemImage: "key",
-                    description: Text("右上の + から鍵を生成できます")
+                    description: Text("右上の + から、鍵の生成や既存の鍵の登録ができます")
                 )
             } else {
                 List {
@@ -41,11 +42,17 @@ struct KeyListView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button("鍵を生成", systemImage: "plus") { showingGenerate = true }
+                Menu("鍵を追加", systemImage: "plus") {
+                    Button("鍵を生成", systemImage: "key") { showingGenerate = true }
+                    Button("既存の鍵を登録", systemImage: "square.and.arrow.down") { showingImport = true }
+                }
             }
         }
         .sheet(isPresented: $showingGenerate) {
             KeyGenerateView(keyStore: keyStore)
+        }
+        .sheet(isPresented: $showingImport) {
+            KeyImportView(keyStore: keyStore)
         }
         .alert(
             "エラー",

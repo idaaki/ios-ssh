@@ -50,6 +50,20 @@ final class KeyStore: ObservableObject {
         }
     }
 
+    /// 既存の秘密鍵を検査して登録する。登録できない理由はSSHKeyImportErrorで返す。
+    func importKey(name: String, privateKeyText: String) throws {
+        let imported = try SSHKeyImporter.inspect(privateKeyText, comment: name)
+        // コメントは名前によって変わるため、公開鍵の本体 (2番目の項目) だけを比べる
+        func body(_ publicKey: String) -> Substring? { publicKey.split(separator: " ").dropFirst().first }
+        if let registered = keys.first(where: { body($0.publicKey) == body(imported.publicKey) }) {
+            throw SSHKeyImportError.alreadyRegistered(name: registered.name)
+        }
+        try add(
+            SSHKey(name: name, keyType: imported.keyType, publicKey: imported.publicKey),
+            privateKeyPEM: Data(imported.privateKeyPEM.utf8)
+        )
+    }
+
     /// 名称などのメタ情報を更新する (秘密鍵は変更しない)。
     func update(_ key: SSHKey) throws {
         try preflight()

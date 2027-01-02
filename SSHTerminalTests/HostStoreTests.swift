@@ -164,4 +164,57 @@ final class HostStoreTests: XCTestCase {
         XCTAssertEqual(reloaded.hosts, store.hosts)
         XCTAssertEqual(reloaded.hosts.map(\.shortcuts), [["pwd"], []])
     }
+
+    // MARK: グループ
+
+    /// groupID導入前の既存hosts.json。1件でも復号に失敗すると全ホストが空になる
+    func test_load_legacyFileWithoutGroupID_keepsAllHostsAndSettings() throws {
+        let legacy = #"""
+        [
+          {"id":"11111111-2222-3333-4444-555555555555","name":"bastion","hostname":"192.0.2.1","port":22,"username":"u1","authMethod":"password","shortcuts":[]},
+          {"id":"22222222-3333-4444-5555-666666666666","name":"db","hostname":"192.0.2.2","port":2222,"username":"u2","authMethod":"privateKey","keyID":"33333333-4444-5555-6666-777777777777","jumpHostID":"11111111-2222-3333-4444-555555555555","shortcuts":["ls"," pwd "]},
+          {"id":"44444444-3333-4444-5555-666666666666","name":"oldest","hostname":"192.0.2.3","port":22,"username":"u3","authMethod":"password"}
+        ]
+        """#
+        try Data(legacy.utf8).write(to: fileURL)
+
+        let store = HostStore(fileURL: fileURL)
+        XCTAssertEqual(store.hosts.map(\.name), ["bastion", "db", "oldest"])
+        XCTAssertEqual(store.hosts.map(\.groupID), [nil, nil, nil])
+        XCTAssertEqual(store.hosts.map(\.keyID?.uuidString), [nil, "33333333-4444-5555-6666-777777777777", nil])
+        XCTAssertEqual(store.hosts.map(\.jumpHostID?.uuidString), [nil, "11111111-2222-3333-4444-555555555555", nil])
+        XCTAssertEqual(store.hosts.map(\.shortcuts), [[], ["ls", " pwd "], []])
+
+        // グループに入れて保存し直しても、全件がそのまま読める
+        var db = store.hosts[1]
+        db.groupID = UUID()
+        store.update(db)
+        XCTAssertEqual(HostStore(fileURL: fileURL).hosts, store.hosts)
+    }
+
+    func test_removeAllFromGroup_clearsOnlyGroupIDOfMembers() {
+        let groupID = UUID()
+        let bastion = makeHost(name: "bastion")
+        let member = Host(
+            name: "db", hostname: "h", port: 2222, username: "u", authMethod: .privateKey,
+            keyID: UUID(), jumpHostID: bastion.id, groupID: groupID, shortcuts: ["ls"]
+        )
+        var other = makeHost(name: "other")
+        other.groupID = UUID()
+        let store = HostStore(fileURL: fileURL)
+        [member, bastion, other].forEach(store.add)
+
+        store.removeAllFromGroup(id: groupID)
+        var expected = member
+        expected.groupID = nil
+        XCTAssertEqual(store.hosts, [expected, bastion, other])
+        XCTAssertEqual(HostStore(fileURL: fileURL).hosts, [expected, bastion, other])
+    }
+
+    /// 読み込めなかったhosts.jsonを、空の一覧で上書きしない
+    func test_removeAllFromGroup_withoutMembers_doesNotWriteFile() throws {
+        try Data("not json".utf8).write(to: fileURL)
+        HostStore(fileURL: fileURL).removeAllFromGroup(id: UUID())
+        XCTAssertEqual(try String(contentsOf: fileURL, encoding: .utf8), "not json")
+    }
 }

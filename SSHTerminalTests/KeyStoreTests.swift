@@ -108,4 +108,37 @@ final class KeyStoreTests: XCTestCase {
         // Keychainへの保存も行われていない
         XCTAssertNil(try KeychainStore.load(account: KeychainStore.keyAccount(for: keyID)))
     }
+
+    // MARK: - 既存の鍵の登録
+
+    func test_importKey_savesMetadataAndNormalizedPrivateKey() throws {
+        let store = KeyStore(fileURL: fileURL)
+        try store.importKey(name: "office", privateKeyText: TestKeys.rsa.replacingOccurrences(of: "\n", with: "\r\n"))
+
+        let key = try XCTUnwrap(KeyStore(fileURL: fileURL).keys.first)
+        keyID = key.id
+        XCTAssertEqual(key.name, "office")
+        XCTAssertEqual(key.keyType, "ssh-rsa")
+        XCTAssertEqual(key.publicKey, TestKeys.rsaPublic + " office")
+        let saved = try KeychainStore.load(account: KeychainStore.keyAccount(for: key.id))
+        XCTAssertEqual(saved, Data((TestKeys.rsa + "\n").utf8))
+        XCTAssertFalse(try String(contentsOf: fileURL, encoding: .utf8).contains("PRIVATE KEY"))
+    }
+
+    func test_importKey_sameKeyWithDifferentName_throwsWithRegisteredName() throws {
+        let store = KeyStore(fileURL: fileURL)
+        try store.importKey(name: "my home key", privateKeyText: TestKeys.ed25519)
+        keyID = try XCTUnwrap(store.keys.first).id
+
+        XCTAssertThrowsError(try store.importKey(name: "other", privateKeyText: TestKeys.ed25519)) { error in
+            XCTAssertEqual(error as? SSHKeyImportError, .alreadyRegistered(name: "my home key"))
+        }
+        XCTAssertEqual(store.keys.count, 1)
+    }
+
+    func test_importKey_unusableKey_addsNothing() {
+        let store = KeyStore(fileURL: fileURL)
+        XCTAssertThrowsError(try store.importKey(name: "k", privateKeyText: TestKeys.encrypted))
+        XCTAssertTrue(store.keys.isEmpty)
+    }
 }

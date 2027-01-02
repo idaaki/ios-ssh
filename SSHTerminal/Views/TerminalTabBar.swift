@@ -7,6 +7,7 @@ struct TerminalTabBar: View {
 
     @ObservedObject var tabStore: TerminalTabStore
     let hosts: [Host]
+    let groups: [HostGroup]
     let onClose: (TerminalTab) -> Void
 
     var body: some View {
@@ -47,12 +48,11 @@ struct TerminalTabBar: View {
             if hosts.isEmpty {
                 Text("ホストがありません")
             }
-            ForEach(hosts) { host in
-                Button {
-                    tabStore.open(host)
-                } label: {
-                    Text(host.name)
-                    Text("\(host.username)@\(host.hostname):\(String(host.port))")
+            if groups.isEmpty {
+                hostButtons(hosts)
+            } else {
+                ForEach(HostSection.sections(hosts: hosts, groups: groups).filter { !$0.hosts.isEmpty }) { section in
+                    Section(section.title) { hostButtons(section.hosts) }
                 }
             }
         } label: {
@@ -60,6 +60,17 @@ struct TerminalTabBar: View {
                 .frame(width: 44, height: Self.height)
         }
         .accessibilityLabel(Text("新しいタブ"))
+    }
+
+    private func hostButtons(_ hosts: [Host]) -> some View {
+        ForEach(hosts) { host in
+            Button {
+                tabStore.open(host)
+            } label: {
+                Text(host.name)
+                Text("\(host.username)@\(host.hostname):\(String(host.port))")
+            }
+        }
     }
 
     private func scrollToSelection(_ proxy: ScrollViewProxy) {

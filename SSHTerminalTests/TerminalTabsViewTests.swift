@@ -9,6 +9,7 @@ final class TerminalTabsViewTests: XCTestCase {
     private var factory: FakeConnectionFactory!
     private var store: TerminalTabStore!
     private var hostStore: HostStore!
+    private var groupStore: HostGroupStore!
     private var hostsURL: URL!
     private var window: UIWindow!
 
@@ -18,6 +19,7 @@ final class TerminalTabsViewTests: XCTestCase {
         store = factory.makeStore()
         hostsURL = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).json")
         hostStore = HostStore(fileURL: hostsURL)
+        groupStore = HostGroupStore(fileURL: hostsURL.appendingPathExtension("groups"))
     }
 
     override func tearDown() async throws {
@@ -29,6 +31,7 @@ final class TerminalTabsViewTests: XCTestCase {
         try? FileManager.default.removeItem(at: hostsURL)
         store = nil
         hostStore = nil
+        groupStore = nil
         factory = nil
         try await super.tearDown()
     }
@@ -40,7 +43,7 @@ final class TerminalTabsViewTests: XCTestCase {
         window = UIWindow(windowScene: scene)
         window.frame = CGRect(origin: .zero, size: size)
         window.rootViewController = UIHostingController(
-            rootView: NavigationStack { TerminalTabsView(tabStore: store, hostStore: hostStore) }
+            rootView: NavigationStack { TerminalTabsView(tabStore: store, hostStore: hostStore, groupStore: groupStore) }
         )
         window.makeKeyAndVisible()
     }
@@ -245,7 +248,7 @@ final class TerminalTabsViewTests: XCTestCase {
 
     /// ホストを削除すると、管理鍵以外の認証情報は残らない
     func test_reconnectHost_isNilWhenCredentialsWereDeletedWithHost() {
-        let view = TerminalTabsView(tabStore: store, hostStore: hostStore)
+        let view = TerminalTabsView(tabStore: store, hostStore: hostStore, groupStore: groupStore)
         var password = makeHost(name: "password")
         var ownKey = makeHost(name: "ownKey")
         ownKey.authMethod = .privateKey
@@ -268,7 +271,7 @@ final class TerminalTabsViewTests: XCTestCase {
 
     /// 開いたままのタブでも編集後のものを使い、ホストの削除後は開いたときのものを使う
     func test_shortcuts_followEditsAndFallBackAfterDelete() {
-        let view = TerminalTabsView(tabStore: store, hostStore: hostStore)
+        let view = TerminalTabsView(tabStore: store, hostStore: hostStore, groupStore: groupStore)
         var host = makeHost(name: "a")
         host.shortcuts = ["ls", "pwd"]
         var other = makeHost(name: "b")

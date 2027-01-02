@@ -11,7 +11,9 @@ enum SSHKeyGenerator {
     /// Ed25519鍵ペアを生成する。秘密鍵はOpenSSH形式、公開鍵はauthorized_keys形式。
     static func generate(comment: String) -> GeneratedKey {
         let privateKey = Curve25519.Signing.PrivateKey()
-        let pem = privateKey.makeSSHRepresentation(comment: comment)
+        // Citadelは秘密鍵部が8の倍数長になるコメントだと余分なパディングを付け、自身で読めない鍵を作る。
+        // 秘密鍵内のコメントは使わないため、常に正しい長さになる空にする。
+        let pem = privateKey.makeSSHRepresentation(comment: "")
         return GeneratedKey(privateKeyPEM: pem, publicKey: publicKeyLine(for: privateKey, comment: comment))
     }
 

@@ -3,6 +3,7 @@ import SwiftUI
 @main
 struct SSHTerminalApp: App {
     @StateObject private var hostStore: HostStore
+    @StateObject private var groupStore = HostGroupStore()
     @StateObject private var tabStore: TerminalTabStore
 
     init() {
@@ -15,7 +16,7 @@ struct SSHTerminalApp: App {
 
     var body: some Scene {
         WindowGroup {
-            HostListView(tabStore: tabStore, store: hostStore)
+            HostListView(tabStore: tabStore, store: hostStore, groupStore: groupStore)
                 // アプリが前面に表示されている間は自動ロックしない
                 .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
         }

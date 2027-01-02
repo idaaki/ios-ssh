@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 struct HostEditView: View {
     let store: HostStore
     let keyStore: KeyStore
+    let groupStore: HostGroupStore
     let existing: Host?
 
     @Environment(\.dismiss) private var dismiss
@@ -19,13 +20,15 @@ struct HostEditView: View {
     @State private var keyImported: Bool
     @State private var selectedKeyID: UUID?
     @State private var jumpHostID: UUID?
+    @State private var groupID: UUID?
     @State private var shortcuts: [EditingShortcut]
     @State private var importingKey = false
     @State private var errorMessage: String?
 
-    init(store: HostStore, keyStore: KeyStore, existing: Host?) {
+    init(store: HostStore, keyStore: KeyStore, groupStore: HostGroupStore, existing: Host?) {
         self.store = store
         self.keyStore = keyStore
+        self.groupStore = groupStore
         self.existing = existing
         _name = State(initialValue: existing?.name ?? "")
         _hostname = State(initialValue: existing?.hostname ?? "")
@@ -35,6 +38,7 @@ struct HostEditView: View {
         _keyImported = State(initialValue: existing != nil && existing!.authMethod == .privateKey && existing!.keyID == nil)
         _selectedKeyID = State(initialValue: existing?.keyID)
         _jumpHostID = State(initialValue: existing?.jumpHostID)
+        _groupID = State(initialValue: existing?.groupID)
         _shortcuts = State(initialValue: (existing?.shortcuts ?? []).map { EditingShortcut(text: $0) })
     }
 
@@ -51,6 +55,17 @@ struct HostEditView: View {
                 TextField("ユーザ名", text: $username)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
+            }
+
+            if !groupStore.groups.isEmpty {
+                Section {
+                    Picker("グループ", selection: groupSelection) {
+                        Text("未分類").tag(UUID?.none)
+                        ForEach(groupStore.groups) { group in
+                            Text(group.name).tag(Optional(group.id))
+                        }
+                    }
+                }
             }
 
             Section {
@@ -150,6 +165,14 @@ struct HostEditView: View {
         selectedKeyID.flatMap { keyStore.key(id: $0) }
     }
 
+    /// 見つからないグループは未分類と表示する。選び直さない限り、元のidを保つ。
+    private var groupSelection: Binding<UUID?> {
+        Binding(
+            get: { groupStore.groups.contains { $0.id == groupID } ? groupID : nil },
+            set: { groupID = $0 }
+        )
+    }
+
     private var jumpHostCandidates: [Host] {
         JumpHostRoute.candidates(for: existing?.id, in: store.hosts)
     }
@@ -209,6 +232,7 @@ struct HostEditView: View {
             authMethod: authMethod,
             keyID: authMethod == .privateKey ? selectedKeyID : nil,
             jumpHostID: jumpHostID,
+            groupID: groupID,
             shortcuts: Host.nonBlankShortcuts(shortcuts.map(\.text))
         )
 

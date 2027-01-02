@@ -59,4 +59,18 @@ final class SSHKeyGeneratorTests: XCTestCase {
         XCTAssertEqual(generated.publicKey.split(separator: " ").count, 2)
         XCTAssertFalse(generated.publicKey.hasSuffix(" "))
     }
+
+    func test_generate_anyCommentLength_buildsAuthenticationMethodAndKeepsPublicComment() {
+        // 日本語の名前はUTF-8で21バイト (8で割った余りが5)
+        let comments = (0...15).map { String(repeating: "a", count: $0) } + ["自宅サーバー用"]
+        for comment in comments {
+            let generated = SSHKeyGenerator.generate(comment: comment)
+            let message = "comment: \(comment) (\(comment.utf8.count) bytes)"
+            XCTAssertNoThrow(
+                try SSHKeyParser.authenticationMethod(username: "user", keyPEM: generated.privateKeyPEM), message
+            )
+            let publicComment = generated.publicKey.split(separator: " ").dropFirst(2).joined(separator: " ")
+            XCTAssertEqual(publicComment, comment, message)
+        }
+    }
 }

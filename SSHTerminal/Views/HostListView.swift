@@ -3,11 +3,13 @@ import SwiftUI
 struct HostListView: View {
     @ObservedObject var tabStore: TerminalTabStore
     @ObservedObject var store: HostStore
+    @ObservedObject var groupStore: HostGroupStore
     @StateObject private var keyStore = KeyStore()
     @State private var showingAdd = false
     @State private var editingHost: Host?
     @State private var showingSettings = false
     @State private var showingKeys = false
+    @State private var showingGroups = false
     @State private var showingTabs = false
     @State private var errorMessage: String?
 
@@ -32,9 +34,15 @@ struct HostListView: View {
                                 }
                             }
                         }
-                        Section {
-                            ForEach(store.hosts) { host in
-                                hostRow(host)
+                        if groupStore.groups.isEmpty {
+                            Section {
+                                ForEach(store.hosts) { host in
+                                    hostRow(host)
+                                }
+                            }
+                        } else {
+                            ForEach(HostSection.sections(hosts: store.hosts, groups: groupStore.groups)) { section in
+                                groupSection(section)
                             }
                         }
                     }
@@ -46,6 +54,9 @@ struct HostListView: View {
                     Button("鍵の管理", systemImage: "key") { showingKeys = true }
                 }
                 ToolbarItem(placement: .topBarLeading) {
+                    Button("グループの管理", systemImage: "folder") { showingGroups = true }
+                }
+                ToolbarItem(placement: .topBarLeading) {
                     Button("設定", systemImage: "gearshape") { showingSettings = true }
                 }
                 ToolbarItem(placement: .primaryAction) {
@@ -53,10 +64,10 @@ struct HostListView: View {
                 }
             }
             .sheet(isPresented: $showingAdd) {
-                NavigationStack { HostEditView(store: store, keyStore: keyStore, existing: nil) }
+                NavigationStack { HostEditView(store: store, keyStore: keyStore, groupStore: groupStore, existing: nil) }
             }
             .sheet(item: $editingHost) { host in
-                NavigationStack { HostEditView(store: store, keyStore: keyStore, existing: host) }
+                NavigationStack { HostEditView(store: store, keyStore: keyStore, groupStore: groupStore, existing: host) }
             }
             .sheet(isPresented: $showingSettings) {
                 NavigationStack { SettingsView() }
@@ -64,8 +75,11 @@ struct HostListView: View {
             .navigationDestination(isPresented: $showingKeys) {
                 KeyListView(hostStore: store, keyStore: keyStore)
             }
+            .navigationDestination(isPresented: $showingGroups) {
+                HostGroupListView(hostStore: store, groupStore: groupStore)
+            }
             .navigationDestination(isPresented: $showingTabs) {
-                TerminalTabsView(tabStore: tabStore, hostStore: store)
+                TerminalTabsView(tabStore: tabStore, hostStore: store, groupStore: groupStore)
             }
             .onChange(of: tabStore.tabs.isEmpty) { _, isEmpty in
                 if isEmpty { showingTabs = false }
@@ -81,6 +95,36 @@ struct HostListView: View {
             } message: {
                 if let errorMessage { Text(errorMessage) }
             }
+        }
+    }
+
+    /// 見出しのタップで折りたためる区分け
+    private func groupSection(_ section: HostSection) -> some View {
+        let isCollapsed = groupStore.isCollapsed(section.id)
+        return Section {
+            if !isCollapsed {
+                ForEach(section.hosts) { host in
+                    hostRow(host)
+                }
+            }
+        } header: {
+            Button {
+                withAnimation { groupStore.toggleCollapsed(section.id) }
+            } label: {
+                HStack {
+                    Text(section.title)
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .rotationEffect(.degrees(isCollapsed ? 0 : 90))
+                        .accessibilityHidden(true)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            // 名前の英字を大文字に変えない
+            .textCase(nil)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityValue(Text(isCollapsed ? "折りたたみ" : "展開"))
         }
     }
 

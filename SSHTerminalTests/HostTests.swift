@@ -59,4 +59,19 @@ final class HostTests: XCTestCase {
         XCTAssertNil(host.jumpHostID)
         XCTAssertEqual(host.keyID, UUID(uuidString: "AAAAAAAA-2222-3333-4444-555555555555"))
     }
+
+    // MARK: ショートカット
+
+    func test_shortcuts_defaultsToEmpty() {
+        let host = Host(name: "t", hostname: "h", username: "u", authMethod: .password)
+        XCTAssertEqual(host.shortcuts, [])
+    }
+
+    /// 空白だけの項目を除き、残りは前後の空白・重複・順序をそのまま保つ
+    func test_nonBlankShortcuts_removesOnlyBlankItems() {
+        let shortcuts = ["ls", "", " cd /tmp ", "  ", "\t", "\n", " \r\n ", "ls", "echo \"日本語\" --all"]
+        XCTAssertEqual(Host.nonBlankShortcuts(shortcuts), ["ls", " cd /tmp ", "ls", "echo \"日本語\" --all"])
+        XCTAssertEqual(Host.nonBlankShortcuts(["", " "]), [])
+        XCTAssertEqual(Host.nonBlankShortcuts([]), [])
+    }
 }

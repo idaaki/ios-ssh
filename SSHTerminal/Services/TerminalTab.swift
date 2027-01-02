@@ -219,9 +219,14 @@ final class TerminalTab: ObservableObject, Identifiable {
         }
     }
 
-    /// herdrを起動する。特殊キーバーのCtrl/Altで文字が変わらないよう、端末を通さずに送る。
+    /// herdrを起動する。
     func launchHerdr() {
+        runShortcut("herdr")
+    }
+
+    /// テキストとEnterを送る。特殊キーバーのCtrl/Altで文字が変わらないよう、端末を通さずに送る。
+    func runShortcut(_ shortcut: String) {
         guard status == .connected else { return }
-        handleInput(Array("herdr\r".utf8))
+        handleInput(Array("\(shortcut)\r".utf8))
     }
 }

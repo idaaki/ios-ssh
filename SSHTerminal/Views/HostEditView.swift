@@ -19,6 +19,7 @@ struct HostEditView: View {
     @State private var keyImported: Bool
     @State private var selectedKeyID: UUID?
     @State private var jumpHostID: UUID?
+    @State private var shortcuts: [EditingShortcut]
     @State private var importingKey = false
     @State private var errorMessage: String?
 
@@ -34,6 +35,7 @@ struct HostEditView: View {
         _keyImported = State(initialValue: existing != nil && existing!.authMethod == .privateKey && existing!.keyID == nil)
         _selectedKeyID = State(initialValue: existing?.keyID)
         _jumpHostID = State(initialValue: existing?.jumpHostID)
+        _shortcuts = State(initialValue: (existing?.shortcuts ?? []).map { EditingShortcut(text: $0) })
     }
 
     var body: some View {
@@ -104,6 +106,16 @@ struct HostEditView: View {
                                 .foregroundStyle(.green)
                         }
                     }
+                }
+            }
+
+            Section("ショートカット") {
+                ForEach(shortcuts) { shortcut in
+                    ShortcutTextField(text: shortcut.text) { updateShortcut(shortcut.id, text: $0) }
+                }
+                .onDelete { shortcuts.remove(atOffsets: $0) }
+                Button("ショートカットを追加") {
+                    shortcuts.append(EditingShortcut(text: ""))
                 }
             }
         }
@@ -181,6 +193,12 @@ struct HostEditView: View {
         }
     }
 
+    /// 行の削除後に、外れる入力欄から遅れて届く変更は無視する。
+    private func updateShortcut(_ id: EditingShortcut.ID, text: String) {
+        guard let index = shortcuts.firstIndex(where: { $0.id == id }) else { return }
+        shortcuts[index].text = text
+    }
+
     private func save() {
         let host = Host(
             id: existing?.id ?? UUID(),
@@ -190,7 +208,8 @@ struct HostEditView: View {
             username: username,
             authMethod: authMethod,
             keyID: authMethod == .privateKey ? selectedKeyID : nil,
-            jumpHostID: jumpHostID
+            jumpHostID: jumpHostID,
+            shortcuts: Host.nonBlankShortcuts(shortcuts.map(\.text))
         )
 
         do {
@@ -216,4 +235,10 @@ struct HostEditView: View {
             errorMessage = "認証情報の保存に失敗しました。"
         }
     }
+}
+
+/// 編集中のショートカット。同じテキストの行を区別するためにidを持つ。
+private struct EditingShortcut: Identifiable {
+    let id = UUID()
+    var text: String
 }

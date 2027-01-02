@@ -23,6 +23,9 @@ struct TerminalTabsView: View {
                 .accessibilityLabel(Text("herdrを起動"))
             }
             ToolbarItem(placement: .topBarTrailing) {
+                shortcutMenu
+            }
+            ToolbarItem(placement: .topBarTrailing) {
                 Button("キーボード切り替え", systemImage: "keyboard") {
                     tabStore.selectedTab?.toggleKeyboard()
                 }
@@ -40,6 +43,22 @@ struct TerminalTabsView: View {
         }
     }
 
+    private var shortcutMenu: some View {
+        Menu("ショートカット", systemImage: "bolt") {
+            if let tab = tabStore.selectedTab {
+                let shortcuts = shortcuts(for: tab)
+                if shortcuts.isEmpty {
+                    Text("ホストの編集画面で追加できます")
+                }
+                // 同じテキストを複数登録できるため、位置で区別する
+                ForEach(Array(shortcuts.enumerated()), id: \.offset) { _, shortcut in
+                    Button(shortcut) { tab.runShortcut(shortcut) }
+                }
+            }
+        }
+        .menuOrder(.fixed)
+    }
+
     private func requestClose(_ tab: TerminalTab) {
         switch tab.status {
         case .connecting, .connected:
@@ -55,6 +74,12 @@ struct TerminalTabsView: View {
         if let host = hostStore.hosts.first(where: { $0.id == tab.host.id }) { return host }
         let usesManagedKey = tab.host.authMethod == .privateKey && tab.host.keyID != nil
         return usesManagedKey ? tab.host : nil
+    }
+
+    /// 編集後のショートカット。ホストの削除後も接続は続くため、開いたときのものを使う。
+    func shortcuts(for tab: TerminalTab) -> [String] {
+        let host = hostStore.hosts.first { $0.id == tab.host.id } ?? tab.host
+        return host.shortcuts
     }
 
     private var closingBinding: Binding<Bool> {

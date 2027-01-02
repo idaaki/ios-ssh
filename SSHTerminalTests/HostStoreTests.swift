@@ -122,4 +122,46 @@ final class HostStoreTests: XCTestCase {
         store.delete(id: db.id)
         XCTAssertEqual(store.hosts(usingJumpHost: bastion.id), [])
     }
+
+    // MARK: ショートカット
+
+    func test_shortcuts_persistInOrderAcrossInstances() {
+        let shortcuts = ["cd /home/sites/xxx", "ls", " echo \"日本語\" --all ", "ls", "git log"]
+        var host = makeHost()
+        host.shortcuts = shortcuts
+        let other = makeHost(name: "other")
+        let store = HostStore(fileURL: fileURL)
+        store.add(host)
+        store.add(other)
+        XCTAssertEqual(HostStore(fileURL: fileURL).hosts.map(\.shortcuts), [shortcuts, []])
+
+        host.shortcuts = shortcuts.reversed()
+        store.update(host)
+        XCTAssertEqual(HostStore(fileURL: fileURL).hosts, [host, other])
+    }
+
+    /// shortcuts導入前の既存hosts.json。1件でも復号に失敗すると全ホストが空になる
+    func test_load_legacyFileWithoutShortcuts_keepsAllHosts() throws {
+        let legacy = #"""
+        [
+          {"id":"11111111-2222-3333-4444-555555555555","name":"web","hostname":"192.0.2.1","port":22,"username":"u1","authMethod":"password"},
+          {"id":"22222222-3333-4444-5555-666666666666","name":"db","hostname":"192.0.2.2","port":2222,"username":"u2","authMethod":"privateKey","keyID":"33333333-4444-5555-6666-777777777777"}
+        ]
+        """#
+        try Data(legacy.utf8).write(to: fileURL)
+
+        let store = HostStore(fileURL: fileURL)
+        XCTAssertEqual(store.hosts.map(\.name), ["web", "db"])
+        XCTAssertEqual(store.hosts.map(\.port), [22, 2222])
+        XCTAssertEqual(store.hosts.map(\.keyID?.uuidString), [nil, "33333333-4444-5555-6666-777777777777"])
+        XCTAssertEqual(store.hosts.map(\.shortcuts), [[], []])
+
+        // 保存し直しても、全件がそのまま読める
+        var web = try XCTUnwrap(store.hosts.first)
+        web.shortcuts = ["pwd"]
+        store.update(web)
+        let reloaded = HostStore(fileURL: fileURL)
+        XCTAssertEqual(reloaded.hosts, store.hosts)
+        XCTAssertEqual(reloaded.hosts.map(\.shortcuts), [["pwd"], []])
+    }
 }

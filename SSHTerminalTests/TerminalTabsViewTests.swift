@@ -264,6 +264,34 @@ final class TerminalTabsViewTests: XCTestCase {
         XCTAssertEqual(tabs.map { view.reconnectHost(for: $0) }, [nil, nil, managedKey])
     }
 
+    // MARK: - ショートカット
+
+    /// 開いたままのタブでも編集後のものを使い、ホストの削除後は開いたときのものを使う
+    func test_shortcuts_followEditsAndFallBackAfterDelete() {
+        let view = TerminalTabsView(tabStore: store, hostStore: hostStore)
+        var host = makeHost(name: "a")
+        host.shortcuts = ["ls", "pwd"]
+        var other = makeHost(name: "b")
+        other.shortcuts = ["top"]
+        [host, other].forEach { hostStore.add($0) }
+        let tab = store.open(host)
+        let otherTab = store.open(other)
+        XCTAssertEqual(view.shortcuts(for: tab), ["ls", "pwd"])
+        XCTAssertEqual(view.shortcuts(for: otherTab), ["top"])
+
+        host.shortcuts = ["cd /home/sites/xxx", "ls"]
+        hostStore.update(host)
+        XCTAssertEqual(view.shortcuts(for: tab), ["cd /home/sites/xxx", "ls"])
+
+        host.shortcuts = []
+        hostStore.update(host)
+        XCTAssertEqual(view.shortcuts(for: tab), [], "すべて消した場合は、開いたときのものに戻さない")
+
+        hostStore.delete(id: host.id)
+        XCTAssertEqual(view.shortcuts(for: tab), ["ls", "pwd"])
+        XCTAssertEqual(view.shortcuts(for: otherTab), ["top"])
+    }
+
     // MARK: - 解放
 
     func test_closedTabs_areReleasedAfterShown() async throws {

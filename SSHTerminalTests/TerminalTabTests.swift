@@ -349,6 +349,66 @@ final class TerminalTabTests: XCTestCase {
         XCTAssertEqual(connection.written, Array("herdr\r".utf8))
     }
 
+    // MARK: ショートカットの実行
+
+    /// 前後の空白も含め、登録したとおりに送る
+    func test_runShortcut_sendsTextAndEnter() async throws {
+        let tab = store.open(makeHost())
+        let connection = try await connect(tab, factory)
+        tab.runShortcut("cd /home/sites/xxx")
+        XCTAssertEqual(connection.written, Array("cd /home/sites/xxx\r".utf8))
+
+        tab.runShortcut(" echo \"日本語\" --all ")
+        XCTAssertEqual(connection.written, Array("cd /home/sites/xxx\r echo \"日本語\" --all \r".utf8))
+    }
+
+    func test_runShortcutBeforeConnected_sendsNothing() async throws {
+        let tab = store.open(makeHost())
+        XCTAssertEqual(tab.status, .idle)
+        tab.runShortcut("ls")
+        XCTAssertEqual(factory.callCount, 0)
+
+        tab.handleSize(cols: 80, rows: 24)
+        await waitUntil("接続の開始") { self.factory.connections.first?.starts.isEmpty == false }
+        let connection = try XCTUnwrap(factory.connections.first)
+        XCTAssertEqual(tab.status, .connecting)
+        tab.runShortcut("ls")
+
+        // 接続完了後に遅れて送られることもない
+        connection.emit(.connected)
+        await waitUntil("接続完了") { tab.status == .connected }
+        await drainEvents(using: connection, shownIn: tab)
+        XCTAssertTrue(connection.written.isEmpty)
+    }
+
+    func test_runShortcutAfterClosed_sendsNothingEvenAfterReconnect() async throws {
+        let (tab, old) = try await makeClosedTab()
+        tab.runShortcut("ls")
+
+        tab.reconnect()
+        await waitUntil("再接続") { self.factory.connections.count == 2 }
+        let new = factory.connections[1]
+        new.emit(.connected)
+        await waitUntil("接続完了") { tab.status == .connected }
+        await drainEvents(using: new, shownIn: tab)
+        XCTAssertTrue(old.written.isEmpty)
+        XCTAssertTrue(new.written.isEmpty)
+    }
+
+    /// 特殊キーバーのCtrl/Altがオンでも、制御文字やESC付きに変わらない
+    func test_runShortcutWithModifiers_sendsTextUnchanged() async throws {
+        let tab = store.open(makeHost())
+        let connection = try await connect(tab, factory)
+        tab.terminalView.controlModifier = true
+        tab.runShortcut("c")
+        XCTAssertEqual(connection.written, Array("c\r".utf8))
+
+        tab.terminalView.controlModifier = false
+        tab.terminalView.metaModifier = true
+        tab.runShortcut("b")
+        XCTAssertEqual(connection.written, Array("c\rb\r".utf8))
+    }
+
     // MARK: 認証情報の読み込み失敗
 
     func test_factoryThrows_setsFixedFailureMessage() async {

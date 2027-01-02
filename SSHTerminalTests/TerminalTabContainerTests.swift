@@ -254,6 +254,226 @@ final class TerminalTabContainerTests: XCTestCase {
         }
     }
 
+    // MARK: - 開閉 (windowの更新がcontainerのレイアウトより後になる場合)
+
+    private static let closedWindow = CGSize(width: 390, height: 844)
+    private static let closedArea = CGSize(width: 390, height: 600)
+    private static let openWindow = CGSize(width: 1000, height: 800)
+    private static let openArea = CGSize(width: 1000, height: 650)
+
+    /// windowだけを変える。containerのレイアウトは促さない
+    private func resizeWindow(_ size: CGSize) {
+        window.frame.size = size
+        XCTAssertEqual(window.bounds.size, size, "前提: windowの大きさが変わる")
+    }
+
+    private func resizeContainer(_ size: CGSize) {
+        resizeContainer(size.width, size.height)
+    }
+
+    /// 外からレイアウトを促さずに、端末が表示領域に追従し、最終サイズが1回だけ送られることを確かめる
+    private func assertFollowsAndSendsOnce(
+        _ tab: TerminalTab, _ connection: FakeTerminalConnection,
+        file: StaticString = #filePath, line: UInt = #line
+    ) async throws {
+        let before = connection.starts.last
+        await waitUntil("表示領域への追従", file: file, line: line) { tab.terminalView.frame == self.container.bounds }
+        await waitUntil("サイズの送信", file: file, line: line) { !connection.resizes.isEmpty }
+        try await settle()
+        XCTAssertEqual(tab.terminalView.frame, container.bounds, file: file, line: line)
+        XCTAssertNotEqual(dimensions(tab), before, "前提: 行数か列数が変わる", file: file, line: line)
+        XCTAssertEqual(connection.resizes, [try XCTUnwrap(dimensions(tab))], file: file, line: line)
+        XCTAssertEqual(connection.starts.count, 1, file: file, line: line)
+    }
+
+    func test_openingWithLateWindowUpdate_followsAndSendsFinalSizeOnce() async throws {
+        let (tab, connection) = try await openShown("a")
+        resizeContainer(Self.openArea)
+        resizeWindow(Self.openWindow)
+        try await assertFollowsAndSendsOnce(tab, connection)
+    }
+
+    func test_closingWithLateWindowUpdate_followsAndSendsFinalSizeOnce() async throws {
+        resizeWindow(Self.openWindow)
+        resizeContainer(Self.openArea)
+        let (tab, connection) = try await openShown("a")
+        XCTAssertEqual(tab.terminalView.frame, container.bounds, "前提: 開いた状態で表示している")
+        resizeContainer(Self.closedArea)
+        resizeWindow(Self.closedWindow)
+        try await assertFollowsAndSendsOnce(tab, connection)
+    }
+
+    /// windowの更新が同じ処理の中で終わらない場合
+    func test_windowUpdatedLaterThanLayout_sendsNothingUntilThenFollows() async throws {
+        let (tab, connection) = try await openShown("a")
+        resizeContainer(Self.openArea)
+        try await settle()
+        XCTAssertEqual(connection.resizes, [], "windowに合わない間は送らない")
+        resizeWindow(Self.openWindow)
+        try await assertFollowsAndSendsOnce(tab, connection)
+    }
+
+    func test_windowUpdatedBeforeLayout_sendsFinalSizeOnce() async throws {
+        let (tab, connection) = try await openShown("a")
+        resizeWindow(Self.openWindow)
+        resizeContainer(Self.openArea)
+        try await assertFollowsAndSendsOnce(tab, connection)
+    }
+
+    func test_repeatedOpeningAndClosing_sendsOnlyFinalSize() async throws {
+        let (tab, connection) = try await openShown("a")
+        for (area, size) in [
+            (Self.openArea, Self.openWindow), (Self.closedArea, Self.closedWindow), (Self.openArea, Self.openWindow)
+        ] {
+            resizeContainer(area)
+            resizeWindow(size)
+        }
+        try await assertFollowsAndSendsOnce(tab, connection)
+    }
+
+    func test_openingThenClosingAtOnce_sendsNothing() async throws {
+        let (tab, connection) = try await openShown("a")
+        let size = dimensions(tab)
+        resizeContainer(Self.openArea)
+        resizeWindow(Self.openWindow)
+        resizeContainer(Self.closedArea)
+        resizeWindow(Self.closedWindow)
+        try await settle()
+        XCTAssertEqual(tab.terminalView.frame, container.bounds)
+        XCTAssertEqual(dimensions(tab), size)
+        XCTAssertEqual(connection.resizes, [])
+    }
+
+    /// Split Viewなどでwindow自体が狭くなる場合
+    func test_windowBecomesNarrowAfterLayout_followsAndSendsFinalSizeOnce() async throws {
+        let (tab, connection) = try await openShown("a")
+        resizeContainer(180, 600)
+        resizeWindow(CGSize(width: 180, height: 844))
+        try await assertFollowsAndSendsOnce(tab, connection)
+    }
+
+    /// 接続前に開閉した場合。どのサイズで接続を始めても、最後に伝わるのは実際のサイズになる
+    func test_idleTabWithLateWindowUpdate_connectsOnceAndEndsWithFinalSize() async throws {
+        resizeContainer(Self.openArea)
+        let tab = store.open(makeHost())
+        show(tab)
+        XCTAssertEqual(tab.status, .idle, "前提: まだ接続していない")
+        resizeWindow(Self.openWindow)
+        await waitUntil("接続の開始") { tab.status == .connecting }
+        let connection = try XCTUnwrap(factory.connections.first)
+        connection.emit(.connected)
+        await waitUntil("接続完了") { tab.status == .connected }
+        await waitUntil("表示領域への追従") { tab.terminalView.frame == self.container.bounds }
+        try await settle()
+        XCTAssertEqual((connection.starts + connection.resizes).last, try XCTUnwrap(dimensions(tab)))
+        XCTAssertEqual(connection.starts.count, 1)
+        XCTAssertEqual(factory.callCount, 1)
+    }
+
+    func test_switchBeforeWindowUpdate_resizesOnlyShownTab() async throws {
+        let (a, aConnection) = try await openShown("a")
+        let (b, bConnection) = try await openShown("b")
+        let hiddenFrame = b.terminalView.frame
+        resizeContainer(Self.openArea)
+        show(a)
+        resizeWindow(Self.openWindow)
+        try await assertFollowsAndSendsOnce(a, aConnection)
+        XCTAssertEqual(b.terminalView.frame, hiddenFrame)
+        XCTAssertEqual(bConnection.resizes, [], "非表示のタブには送らない")
+        XCTAssertEqual(container.subviews, [a.terminalView])
+    }
+
+    func test_leavingScreenBeforeWindowUpdate_sendsNothingUntilReturn() async throws {
+        let (tab, connection) = try await openShown("a")
+        let frame = tab.terminalView.frame
+        resizeContainer(Self.openArea)
+        container.removeFromSuperview()
+        resizeWindow(Self.openWindow)
+        try await settle()
+        XCTAssertEqual(tab.terminalView.frame, frame)
+        XCTAssertEqual(connection.resizes, [])
+
+        window.rootViewController?.view.addSubview(container)
+        try await assertFollowsAndSendsOnce(tab, connection)
+    }
+
+    func test_terminalMovedBeforeWindowUpdate_followsOnlyNewContainer() async throws {
+        let (tab, connection) = try await openShown("a")
+        resizeContainer(Self.openArea)
+        // どちらのwindowの大きさでも使えるサイズ
+        let next = TerminalContainerView(frame: CGRect(x: 0, y: 0, width: 500, height: 300))
+        window.rootViewController?.view.addSubview(next)
+        next.show(tab)
+        next.layoutIfNeeded()
+        resizeWindow(Self.openWindow)
+        await waitUntil("サイズの送信") { !connection.resizes.isEmpty }
+        try await settle()
+        XCTAssertTrue(tab.terminalView.superview === next)
+        XCTAssertEqual(tab.terminalView.frame, next.bounds)
+        XCTAssertEqual(connection.resizes, [try XCTUnwrap(dimensions(tab))])
+    }
+
+    func test_tabClosedBeforeWindowUpdate_neitherSendsNorReconnects() async throws {
+        let (tab, connection) = try await openShown("a")
+        resizeContainer(Self.openArea)
+        store.close(tab.id)
+        resizeWindow(Self.openWindow)
+        try await settle()
+        XCTAssertTrue(connection.isDisconnected)
+        XCTAssertEqual(connection.resizes, [])
+        XCTAssertEqual(factory.callCount, 1)
+    }
+
+    func test_containerReleasedBeforeWindowUpdate_isNotRetained() async throws {
+        let (_, connection) = try await openShown("a")
+        resizeContainer(Self.openArea)
+        weak var released = container
+        container.removeFromSuperview()
+        container = nil
+        resizeWindow(Self.openWindow)
+        await waitUntil("containerの解放") { released == nil }
+        try await settle()
+        XCTAssertEqual(connection.resizes, [])
+    }
+
+    func test_openingWhileComposing_keepsKeyboardAndComposingText() async throws {
+        let (tab, connection) = try await openShown("a")
+        tab.toggleKeyboard()
+        (tab.terminalView as UITextInput).setMarkedText("にほん", selectedRange: NSRange(location: 3, length: 0))
+        resizeContainer(Self.openArea)
+        resizeWindow(Self.openWindow)
+        try await assertFollowsAndSendsOnce(tab, connection)
+        XCTAssertTrue(tab.terminalView.isFirstResponder)
+        XCTAssertNotNil(tab.terminalView.markedTextRange)
+        XCTAssertEqual(connection.written, [])
+    }
+
+    /// 使えないサイズが続いても、レイアウトを繰り返し続けない
+    func test_areaStaysUnusable_stopsLayingOut() async throws {
+        let (tab, connection) = try await openShown("a")
+        let size = dimensions(tab)
+        let method = try XCTUnwrap(
+            class_getInstanceMethod(TerminalContainerView.self, #selector(UIView.layoutSubviews))
+        )
+        let original = method_getImplementation(method)
+        typealias Layout = @convention(c) (UIView, Selector) -> Void
+        let callOriginal = unsafeBitCast(original, to: Layout.self)
+        var lastLayout = Date.distantPast
+        let counting: @convention(block) (UIView) -> Void = { view in
+            lastLayout = Date()
+            callOriginal(view, #selector(UIView.layoutSubviews))
+        }
+        method_setImplementation(method, imp_implementationWithBlock(counting))
+        defer { method_setImplementation(method, original) }
+
+        resizeContainer(3, 600)
+        resizeWindow(Self.openWindow)
+        XCTAssertGreaterThan(lastLayout, .distantPast, "前提: レイアウトを記録できている")
+        await waitUntil("レイアウトの停止", timeout: 10) { Date().timeIntervalSince(lastLayout) > 1 }
+        XCTAssertEqual(dimensions(tab), size)
+        XCTAssertEqual(connection.resizes, [])
+    }
+
     // MARK: - クリップボード
 
     /// 見えていないタブのサーバーに、別のタブへ貼り付ける内容をすり替えさせない。

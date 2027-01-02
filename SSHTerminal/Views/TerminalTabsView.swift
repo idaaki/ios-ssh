@@ -16,20 +16,16 @@ struct TerminalTabsView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button {
+                // アイコンとタイトルの両方がないと、iPhone Duoの縦並びのツールバーに入らない
+                Button("herdr", systemImage: "terminal") {
                     tabStore.selectedTab?.launchHerdr()
-                } label: {
-                    Text("herdr")
                 }
                 .accessibilityLabel(Text("herdrを起動"))
             }
             ToolbarItem(placement: .topBarTrailing) {
-                Button {
+                Button("キーボード切り替え", systemImage: "keyboard") {
                     tabStore.selectedTab?.toggleKeyboard()
-                } label: {
-                    Image(systemName: "keyboard")
                 }
-                .accessibilityLabel(Text("キーボード切り替え"))
             }
         }
         .alert(

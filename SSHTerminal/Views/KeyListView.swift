@@ -41,9 +41,7 @@ struct KeyListView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button { showingGenerate = true } label: {
-                    Image(systemName: "plus")
-                }
+                Button("鍵を生成", systemImage: "plus") { showingGenerate = true }
             }
         }
         .sheet(isPresented: $showingGenerate) {

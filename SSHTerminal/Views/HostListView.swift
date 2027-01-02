@@ -42,19 +42,13 @@ struct HostListView: View {
             .navigationTitle("ホスト")
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button { showingKeys = true } label: {
-                        Image(systemName: "key")
-                    }
+                    Button("鍵の管理", systemImage: "key") { showingKeys = true }
                 }
                 ToolbarItem(placement: .topBarLeading) {
-                    Button { showingSettings = true } label: {
-                        Image(systemName: "gearshape")
-                    }
+                    Button("設定", systemImage: "gearshape") { showingSettings = true }
                 }
                 ToolbarItem(placement: .primaryAction) {
-                    Button { showingAdd = true } label: {
-                        Image(systemName: "plus")
-                    }
+                    Button("ホストを追加", systemImage: "plus") { showingAdd = true }
                 }
             }
             .sheet(isPresented: $showingAdd) {

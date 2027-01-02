@@ -23,6 +23,7 @@ final class TerminalContainerView: UIView {
 
     private var tab: TerminalTab?
     private var pendingFallback: DispatchWorkItem?
+    private var windowSizeObservation: NSKeyValueObservation?
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -86,7 +87,16 @@ final class TerminalContainerView: UIView {
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
+        observeWindowSize()
         setNeedsLayout()
+    }
+
+    /// 折りたたみ端末の開閉では、windowの大きさがこのViewのレイアウトより後に変わることがあるため、判定をやり直す。
+    /// windowの`frame`と`bounds`は片方しか通知されないことがあるので、どちらでも変わるlayerを見る。
+    private func observeWindowSize() {
+        windowSizeObservation = window?.layer.observe(\.bounds) { [weak self] _, _ in
+            self?.setNeedsLayout()
+        }
     }
 
     override func layoutSubviews() {

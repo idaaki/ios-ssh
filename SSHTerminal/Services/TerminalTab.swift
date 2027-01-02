@@ -216,4 +216,10 @@ final class TerminalTab: ObservableObject, Identifiable {
             _ = terminalView.becomeFirstResponder()
         }
     }
+
+    /// herdrを起動する。特殊キーバーのCtrl/Altで文字が変わらないよう、端末を通さずに送る。
+    func launchHerdr() {
+        guard status == .connected else { return }
+        handleInput(Array("herdr\r".utf8))
+    }
 }

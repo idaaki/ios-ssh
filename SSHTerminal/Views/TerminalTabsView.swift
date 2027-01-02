@@ -17,6 +17,14 @@ struct TerminalTabsView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
+                    tabStore.selectedTab?.launchHerdr()
+                } label: {
+                    Text("herdr")
+                }
+                .accessibilityLabel(Text("herdrを起動"))
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
                     tabStore.selectedTab?.toggleKeyboard()
                 } label: {
                     Image(systemName: "keyboard")

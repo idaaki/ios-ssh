@@ -311,6 +311,44 @@ final class TerminalTabTests: XCTestCase {
         XCTAssertEqual(connection.written, expected)
     }
 
+    // MARK: herdrの起動
+
+    func test_launchHerdr_sendsCommandAndEnter() async throws {
+        let tab = store.open(makeHost())
+        let connection = try await connect(tab, factory)
+        tab.launchHerdr()
+        XCTAssertEqual(connection.written, Array("herdr\r".utf8))
+    }
+
+    func test_launchHerdrWhileConnecting_sendsNothing() async throws {
+        let tab = store.open(makeHost())
+        tab.handleSize(cols: 80, rows: 24)
+        await waitUntil("接続の開始") { self.factory.connections.first?.starts.isEmpty == false }
+        let connection = try XCTUnwrap(factory.connections.first)
+        XCTAssertEqual(tab.status, .connecting)
+        tab.launchHerdr()
+
+        // 接続完了後に遅れて送られることもない
+        connection.emit(.connected)
+        await waitUntil("接続完了") { tab.status == .connected }
+        XCTAssertTrue(connection.written.isEmpty)
+    }
+
+    func test_launchHerdrAfterClosed_sendsNothing() async throws {
+        let (tab, connection) = try await makeClosedTab()
+        tab.launchHerdr()
+        XCTAssertTrue(connection.written.isEmpty)
+    }
+
+    /// 特殊キーバーのCtrlがオンでも、制御文字に変わらない
+    func test_launchHerdrWithControlModifier_sendsCommandUnchanged() async throws {
+        let tab = store.open(makeHost())
+        let connection = try await connect(tab, factory)
+        tab.terminalView.controlModifier = true
+        tab.launchHerdr()
+        XCTAssertEqual(connection.written, Array("herdr\r".utf8))
+    }
+
     // MARK: 認証情報の読み込み失敗
 
     func test_factoryThrows_setsFixedFailureMessage() async {
